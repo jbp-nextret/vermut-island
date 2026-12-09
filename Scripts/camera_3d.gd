@@ -10,6 +10,9 @@ extends Camera3D
 ##  - inclinació (perspectiva): el jugador ja no la pot canviar (des de dalt, els sprites
 ##    pixelats no queden bé). Només els nivells la poden fixar amb `establir_vista()`
 ##    (p. ex. més de costat per al plataformeig). Les accions inclinar_camera_* no fan res.
+##  - opció "Vista" (vegeu VistaMaqueta): la normal (ortogràfica, -24°, gira a passos)
+##    o la maqueta, com el mod 3D de l'Stardew: perspectiva suau (FOV_MAQUETA), alta
+##    (INCLINACIO_MAQUETA), sempre mirant al nord i amb desenfocament a dalt i a baix
 ##  - segueix el jugador amb una mica de suavitat
 ##  - postprocessat (vores blanques i color): F10 l'activa o el desactiva
 ##  - la baixa resolució (pixel art) la fa l'autoload ResolucioPixel amb un SubViewport
@@ -39,6 +42,11 @@ const SEGUIMENT_MES_SUAU := 6.0
 const SEGUIMENT_VERTICAL := 8.0
 const SUAVITAT_GIR := 12.0
 const SHADER_POSTPROCESSAT := preload("res://Shaders/postprocessat.gdshader")
+const FOV_MAQUETA := 30.0          # horitzontal (keep_aspect = amplada)
+const INCLINACIO_MAQUETA := -50.0
+const GIR_MAQUETA := 0.0           # mirant cap a -Z (les cases tenen la porta a +Z)
+## Desenfocament de la maqueta: [quant, quanta franja enfocada per davant i per darrere]
+const DESENFOCAMENT_MAQUETA := {"cap": [0.0, 0.0], "suau": [0.08, 4.0], "normal": [0.16, 2.5]}
 
 ## Distància de la càmera al personatge. Com que és ortogràfica, no canvia el que es veu
 ## (això ho fa `size`): només serveix perquè la càmera quedi sempre per sobre del terreny.
@@ -57,6 +65,7 @@ var inclinacio_objectiu := 0.0
 var girant_amb_ratoli := false
 var mode_abans := ""
 var postprocessat: MeshInstance3D
+var maqueta := false
 
 func _ready():
 	position.z = DISTANCIA
@@ -75,6 +84,31 @@ func _ready():
 		pivot.top_level = true
 		pivot.global_position = jugador.global_position + offset_pivot
 	_crear_postprocessat()
+	get_tree().node_added.connect(_node_afegit)
+	_aplicar_vista.call_deferred()
+
+func _node_afegit(n: Node):
+	VistaMaqueta.node_nou(n, INCLINACIO_MAQUETA)
+
+## La vista normal o la maqueta (opció "vista")
+func _aplicar_vista():
+	maqueta = SettingsManager.valor("vista") == "maqueta"
+	projection = Camera3D.PROJECTION_PERSPECTIVE if maqueta else Camera3D.PROJECTION_ORTHOGONAL
+	fov = FOV_MAQUETA
+	if maqueta:
+		inclinacio_objectiu = deg_to_rad(INCLINACIO_MAQUETA)
+		gir_objectiu = deg_to_rad(GIR_MAQUETA)
+	else:
+		inclinacio_objectiu = inclinacio_inicial
+		gir_objectiu = _ajustar_al_pas(gir_inicial)
+		position.z = DISTANCIA
+		far = DISTANCIA + 200.0
+	VistaMaqueta.aplicar(get_tree(), maqueta, INCLINACIO_MAQUETA)
+	_ajustar_desenfocament()
+
+## En perspectiva, la distància que fa que es vegi `amplada` unitats d'ample (com el size)
+func _distancia_maqueta(amplada: float) -> float:
+	return amplada / (2.0 * tan(deg_to_rad(FOV_MAQUETA) * 0.5))
 
 ## El desenfocament de profunditat (CameraAttributes) es va configurar amb la càmera a 10
 ## unitats: es desenfocava el que quedava a més de 20 (és a dir, 10 per darrere del
@@ -89,6 +123,20 @@ func _ajustar_desenfocament():
 	if not atributs.has_meta("propi"):
 		atributs = atributs.duplicate()   # no modificar el recurs compartit de l'escena
 		atributs.set_meta("propi", true)
+	if maqueta:
+		# Efecte maqueta (tilt-shift): enfocat només el que és a la distància del
+		# personatge; a dalt (lluny) i a baix (a prop) de la pantalla, desenfocat
+		var m: Array = DESENFOCAMENT_MAQUETA.get(SettingsManager.valor("desenfocament"), DESENFOCAMENT_MAQUETA.suau)
+		var dist := _distancia_maqueta(target_size)
+		atributs.dof_blur_amount = m[0]
+		atributs.dof_blur_far_enabled = m[0] > 0.0
+		atributs.dof_blur_far_distance = dist + m[1]
+		atributs.dof_blur_far_transition = 6.0
+		atributs.dof_blur_near_enabled = m[0] > 0.0
+		atributs.dof_blur_near_distance = maxf(0.5, dist - m[1])
+		atributs.dof_blur_near_transition = 3.0
+		attributes = atributs
+		return
 	var d: Array = DESENFOCAMENT.get(SettingsManager.valor("desenfocament"), DESENFOCAMENT.suau)
 	atributs.dof_blur_far_enabled = d[0] > 0.0
 	atributs.dof_blur_far_distance = DISTANCIA + d[1]
@@ -115,6 +163,15 @@ func _aplicar_distancia_visio():
 ## només es mogués a 60 Hz faria batzegades
 func _process(delta: float) -> void:
 	size = lerp(size, target_size, delta * 8.0)
+	if maqueta:
+		# El zoom és la distància: es veu el mateix ample que amb `size`
+		position.z = _distancia_maqueta(size)
+		far = position.z + 200.0
+		var atributs := attributes as CameraAttributesPractical
+		if atributs and atributs.dof_blur_near_enabled:
+			var m: Array = DESENFOCAMENT_MAQUETA.get(SettingsManager.valor("desenfocament"), DESENFOCAMENT_MAQUETA.suau)
+			atributs.dof_blur_far_distance = position.z + m[1]
+			atributs.dof_blur_near_distance = maxf(0.5, position.z - m[1])
 	if pivot and jugador is CharacterBody3D:
 		var posicio_jugador: Vector3 = jugador.posicio_visual if "posicio_visual" in jugador else jugador.global_position
 		var desti := posicio_jugador + offset_pivot
@@ -161,19 +218,21 @@ func _input(event):
 			girant_amb_ratoli = event.pressed
 			if not event.pressed and _amb_passos(_mode()):
 				gir_objectiu = _ajustar_al_pas(gir_objectiu)
-	elif event is InputEventMouseMotion and girant_amb_ratoli:
+	elif event is InputEventMouseMotion and girant_amb_ratoli and not maqueta:
 		gir_objectiu = _limitar(gir_objectiu - event.relative.x * SENSIBILITAT_GIR)
 
 func _unhandled_input(event):
 	if not current:
 		return
+	if maqueta and (event.is_action_pressed("girar_camera_esquerra") or event.is_action_pressed("girar_camera_dreta")):
+		return   # a la maqueta la càmera no gira
 	if event.is_action_pressed("girar_camera_esquerra"):
 		gir_objectiu = _limitar(_ajustar_al_pas(gir_objectiu) - deg_to_rad(_pas()))
 	elif event.is_action_pressed("girar_camera_dreta"):
 		gir_objectiu = _limitar(_ajustar_al_pas(gir_objectiu) + deg_to_rad(_pas()))
 	elif event.is_action_pressed("reset_camera"):
-		gir_objectiu = gir_inicial
-		inclinacio_objectiu = inclinacio_inicial
+		gir_objectiu = deg_to_rad(GIR_MAQUETA) if maqueta else gir_inicial
+		inclinacio_objectiu = deg_to_rad(INCLINACIO_MAQUETA) if maqueta else inclinacio_inicial
 	elif event.is_action_pressed("alternar_postprocessat") and postprocessat:
 		# Es desa a GameState: en canviar d'escena (o de partida) es manté com el vas deixar
 		GameState.postprocessat_actiu = not GameState.postprocessat_actiu
@@ -240,6 +299,8 @@ func _on_opcio_canviada(clau: String, _valor):
 		_aplicar_vores()
 	elif clau == "desenfocament":
 		_ajustar_desenfocament()
+	elif clau == "vista":
+		_aplicar_vista()
 	elif clau == "distancia_visio":
 		_aplicar_distancia_visio()
 

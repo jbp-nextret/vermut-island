@@ -304,6 +304,10 @@ rendering_device/driver.windows="d3d12"
 
 [shader_globals]
 
+vista_maqueta={
+"type": "float",
+"value": 0.0
+}
 wind_strength={
 "type": "float",
 "value": 0.08
