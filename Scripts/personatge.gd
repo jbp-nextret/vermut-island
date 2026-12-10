@@ -227,6 +227,10 @@ func _physics_process(delta):
 	_actualitzar_aigua(delta)
 	if SalutJugador.vida_actual <= 0:
 		print("Has mort!")
+		if Incursio.activa:
+			Incursio.morir()   # a la dungeon: es torna a la partida d'abans d'entrar
+			set_physics_process(false)
+			return
 		# Abans la vida es quedava a 0 en recarregar i tornava a morir sense parar
 		SalutJugador.restaurar_salut()
 		get_tree().reload_current_scene()
@@ -405,7 +409,10 @@ func _atac_magic(tipus: String, direccio := Vector3.ZERO):
 # ─────────────── Esquiva
 
 func esquiva_recarrega_total() -> float:
-	return maxf(0.4, ESQUIVA_RECARREGA_BASE - Progressio.valor("dash"))
+	# (la millora temporal de la dungeon també hi suma, però si no tens l'habilitat
+	# comences des de 1,5 s, com al primer rang)
+	var base := ESQUIVA_RECARREGA_BASE - (0.0 if Progressio.rang("dash") > 0 else 0.3)
+	return maxf(0.4, base - Progressio.valor("dash"))
 
 ## L'impuls d'esquivar (si es té l'habilitat i no s'està recarregant)
 func esquivar() -> bool:

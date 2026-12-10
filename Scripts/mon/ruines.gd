@@ -67,6 +67,7 @@ func construir():
 	# Si d'una partida d'abans hi havia arbres o roques on ara hi ha la ruïna, fora
 	get_tree().create_timer(0.6).timeout.connect(_treure_recursos_de_sota)
 	rng.seed = hash(Vector3i(global_position.round()))
+	var lloc_entrada := Vector3.ZERO
 	if rng.randf() < 0.55:
 		# En cercle (un antic temple), amb algun buit
 		var n := rng.randi_range(5, 7)
@@ -83,6 +84,17 @@ func construir():
 		var dir := Vector3.RIGHT.rotated(Vector3.UP, rng.randi_range(0, 3) * PI / 2.0)
 		for i in n:
 			_columna(dir * (i - (n - 1) / 2.0) * 1.7 * mida)
+		# L'entrada, al davant de la columnata
+		lloc_entrada = dir.rotated(Vector3.UP, PI / 2.0) * 1.7
+	# L'entrada a la dungeon de sota (vegeu Incursio). Com més lluny del moll, més difícil
+	var profunditat := 0
+	for i in Biomes.illes.size():
+		if Biomes.illes[i].bioma == bioma and Vector2(Biomes.illes[i].centre.x - global_position.x, Biomes.illes[i].centre.z - global_position.z).length() < float(Biomes.illes[i].radi) + 6.0:
+			profunditat = i
+			break
+	var entrada := EntradaDungeon.crear(mini(profunditat, 3), bioma)
+	add_child(entrada)
+	entrada.position = lloc_entrada
 
 ## Una columna: dreta, trencada (més baixa) o caiguda
 func _columna(on: Vector3):

@@ -13,6 +13,7 @@ const TEXTURA_EXPLOSIO := preload("res://Sprites/Misc/particle_0.PNG")
 
 func _ready():
 	body_entered.connect(_on_body_entered)
+	collision_mask |= 2   # també els enemics de les dungeons (capa 2)
 	particules.local_coords = false
 	_configurar_trail()
 

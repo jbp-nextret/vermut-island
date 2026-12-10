@@ -75,11 +75,14 @@ func valor(id: String) -> float:
 	# La criatura que et segueix també hi pot sumar (p. ex. el gat de moll, velocitat)
 	if has_node("/root/Criatures"):
 		total += get_node("/root/Criatures").bonus(id)
+	# Les millores temporals d'una incursió a la dungeon
+	if has_node("/root/Incursio"):
+		total += get_node("/root/Incursio").bonus(id)
 	return total
 
 ## Si l'habilitat es pot fer servir (com a mínim un rang)
 func te(id: String) -> bool:
-	return rang(id) > 0
+	return rang(id) > 0 or (has_node("/root/Incursio") and get_node("/root/Incursio").dona(id))
 
 ## Per què no es pot millorar ("" si sí que es pot)
 func motiu_bloqueig(id: String) -> String:

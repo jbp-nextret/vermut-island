@@ -3,7 +3,7 @@ extends CanvasLayer
 ## l'hagi fet servir abans una altra cosa (sortir del mode plantar, de construcció...).
 ## Atura el joc i permet: continuar, opcions, desar, desar i tornar al menú, i sortir.
 
-const ESCENES_DE_JOC := ["res://Scenes/World.tscn", "res://Scenes/CasaInterior.tscn"]
+const ESCENES_DE_JOC := ["res://Scenes/World.tscn", "res://Scenes/CasaInterior.tscn", "res://Scenes/Dungeon.tscn"]
 const MENU_PRINCIPAL := "res://Scenes/MainMenu.tscn"
 
 var fons: ColorRect
