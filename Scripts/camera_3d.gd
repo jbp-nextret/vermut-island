@@ -43,7 +43,7 @@ const SEGUIMENT_VERTICAL := 8.0
 const SUAVITAT_GIR := 12.0
 const SHADER_POSTPROCESSAT := preload("res://Shaders/postprocessat.gdshader")
 const FOV_MAQUETA := 30.0          # horitzontal (keep_aspect = amplada)
-const INCLINACIO_MAQUETA := -50.0
+const INCLINACIO_MAQUETA := -38.0   # (a -50° els sprites es veien aixafats)
 const GIR_MAQUETA := 0.0           # mirant cap a -Z (les cases tenen la porta a +Z)
 ## Desenfocament de la maqueta: [quant, quanta franja enfocada per davant i per darrere]
 const DESENFOCAMENT_MAQUETA := {"cap": [0.0, 0.0], "suau": [0.08, 4.0], "normal": [0.16, 2.5]}
