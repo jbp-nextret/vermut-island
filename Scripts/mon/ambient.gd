@@ -4,7 +4,8 @@ class_name Ambient
 ##  - de dia: pol·len i vilans que suren a la llum, i papallones que volen a prop
 ##  - de nit: cuques de llum que s'encenen i s'apaguen arran d'herba
 ##  - raigs de sol que travessen l'aire, sobretot al matí i al capvespre (amb el color del sol)
-##  - ombres de núvols que passen pel terra (al postprocessat), més com més ennuvolat
+##  - ombres de núvols que passen pel terra (Shaders/ombres_nuvols.gdshader, a la
+##    càmera), més com més ennuvolat; es poden treure a Opcions (Ombres de núvols)
 ## Res d'això surt si plou fort. L'opció "efectes_ambient" ho apaga tot.
 ## Va al voltant del jugador; el crea world.gd.
 
@@ -69,14 +70,16 @@ func _process(delta):
 	var forca_raigs := dia * (1.0 - nuvols) * sec * lerpf(0.35, 1.0, calidesa)
 	_actualitzar_raigs(delta, centre, forca_raigs if actiu else 0.0)
 
-	# Ombres de núvols al postprocessat
-	desplacament_nuvols += vent * (0.4 + forca_vent * 6.0) * delta
-	var ombra := (0.22 + nuvols * 0.25) * clampf(dia * 1.5, 0.0, 1.0) * (1.0 - pluja * 0.6)
+	# Ombres de núvols (a la càmera)
+	desplacament_nuvols += vent * (0.6 + forca_vent * 6.0) * delta
+	var ombra := (0.32 + nuvols * 0.2) * clampf(dia * 1.5, 0.0, 1.0) * (1.0 - pluja * 0.6)
 	var camera := get_viewport().get_camera_3d()
-	if camera and "postprocessat" in camera and camera.postprocessat:
-		var m := camera.postprocessat.material_override as ShaderMaterial
-		m.set_shader_parameter("ombra_nuvols", ombra if actiu else 0.0)
+	if camera and "ombres_nuvols" in camera and camera.ombres_nuvols:
+		var m := camera.ombres_nuvols.material_override as ShaderMaterial
+		m.set_shader_parameter("ombra_nuvols", ombra if SettingsManager.valor("ombres_nuvols") else 0.0)
 		m.set_shader_parameter("desplacament_nuvols", desplacament_nuvols)
+		# Com més ennuvolat, més tros cobert
+		m.set_shader_parameter("cobertura", lerpf(0.55, 0.42, nuvols))
 
 ## 0 de nit, 1 de dia (les mateixes hores que el cicle de dia i nit)
 static func _llum_de_dia(hora: float) -> float:

@@ -65,6 +65,7 @@ var inclinacio_objectiu := 0.0
 var girant_amb_ratoli := false
 var mode_abans := ""
 var postprocessat: MeshInstance3D
+var ombres_nuvols: MeshInstance3D   # quad de pantalla completa (Shaders/ombres_nuvols.gdshader)
 var maqueta := false
 
 func _ready():
@@ -84,6 +85,7 @@ func _ready():
 		pivot.top_level = true
 		pivot.global_position = jugador.global_position + offset_pivot
 	_crear_postprocessat()
+	_crear_ombres_nuvols()
 	get_tree().node_added.connect(_node_afegit)
 	_aplicar_vista.call_deferred()
 
@@ -273,6 +275,34 @@ func _ajustar_al_pas(angle: float) -> float:
 		return angle
 	var pas := deg_to_rad(_pas())
 	return gir_inicial + round((angle - gir_inicial) / pas) * pas
+
+## Les ombres de núvols: un altre quad de pantalla completa, sempre actiu (els valors
+## els posa Ambient). El soroll és Perlin, sense costures, i es repeteix.
+func _crear_ombres_nuvols():
+	ombres_nuvols = MeshInstance3D.new()
+	ombres_nuvols.name = "OmbresNuvols"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2, 2)
+	ombres_nuvols.mesh = quad
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://Shaders/ombres_nuvols.gdshader")
+	# Després del postprocessat: aquest copia la pantalla d'abans de les transparències i
+	# la torna a pintar a sobre (si les ombres anessin abans, les esborraria)
+	material.render_priority = -90
+	var soroll := FastNoiseLite.new()
+	soroll.noise_type = FastNoiseLite.TYPE_PERLIN
+	soroll.frequency = 0.02          # unes 5 taques per tessel·la (de mida_nuvols unitats)
+	soroll.fractal_octaves = 3
+	var textura := NoiseTexture2D.new()
+	textura.width = 256
+	textura.height = 256
+	textura.seamless = true
+	textura.noise = soroll
+	material.set_shader_parameter("soroll", textura)
+	ombres_nuvols.material_override = material
+	ombres_nuvols.extra_cull_margin = 16384.0
+	ombres_nuvols.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ombres_nuvols)
 
 func _crear_postprocessat():
 	postprocessat = MeshInstance3D.new()

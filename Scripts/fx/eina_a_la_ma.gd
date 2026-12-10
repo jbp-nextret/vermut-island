@@ -1,23 +1,31 @@
 extends Node3D
 class_name EinaALaMa
-## L'eina (o l'objecte) que tens triat a la barra, a la mà del personatge: així es veu què
-## portes sense haver-la de fer servir. Les eines són sprites de pixel art (les mateixes
-## que surten en fer-les servir); la resta d'objectes, la seva icona petita.
+## L'eina (o l'objecte) que tens triat a la barra, surant al costat del personatge: com
+## que són màgiques, floten a l'alçada de l'espatlla, darrere seu, amb una aura del color
+## de l'eina i alguna espurna. Les eines són sprites de pixel art (les mateixes que surten
+## en fer-les servir), a la mateixa escala de píxels que el personatge; la resta
+## d'objectes, la seva icona.
 ## S'amaga mentre ataques o fas servir l'eina (llavors ja surt l'eina espectral), a dins
 ## de casa i a la barca.
 
-const ALCADA_MA := 0.3         # respecte de l'origen del personatge (que és a 0,19 dels peus)
-const COSTAT_MA := 0.27
-const MIDA_PIXEL := 0.022       # 32 px → 0,7 m
+const ALCADA := 1.05            # respecte de l'origen del personatge
+const COSTAT := 0.7
+const DARRERE := 0.25           # una mica per darrere del cos (vist des de la càmera)
+const MIDA_PIXEL := 0.05        # la mateixa que el personatge
+const SEGUIMENT := 9.0          # com de ràpid el segueix (va una mica endarrerida)
 const AMAGAR_EN_US := 0.5       # segons que s'amaga després de fer servir l'eina
 
-static var darrer_us := -10.0   # (EinaMagica i els atacs l'actualitzen)
+static var darrer_us := -10.0   # (EinaMagica i l'aixada l'actualitzen)
 
 var jugador: CharacterBody3D
 var sprite: Sprite3D
+var aura: Sprite3D
 var icona: Label3D
+var espurnes: CPUParticles3D
 var eina_actual := ""
 var temps := 0.0
+var posicio := Vector3.ZERO
+var costat_actual := 1.0
 
 static var _textures := {}
 
@@ -33,20 +41,51 @@ static func fent_servir():
 
 func _ready():
 	top_level = true
-	sprite = Sprite3D.new()
-	sprite.pixel_size = MIDA_PIXEL
-	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	sprite.shaded = true
-	sprite.double_sided = true
-	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	aura = _sprite()
+	aura.modulate = Color(1, 1, 1, 0.45)
+	aura.shaded = false
+	aura.scale = Vector3.ONE * 1.18
+	aura.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED   # transparent: una aura suau
+	aura.position = Vector3(0, 0, -0.03)                 # una mica per darrere
+	add_child(aura)
+	sprite = _sprite()
 	add_child(sprite)
 	icona = Label3D.new()
-	icona.font_size = 40
-	icona.pixel_size = 0.006
-	icona.outline_size = 6
+	icona.font_size = 64
+	icona.pixel_size = 0.01
+	icona.outline_size = 10
 	icona.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(icona)
+	espurnes = CPUParticles3D.new()
+	espurnes.amount = 6
+	espurnes.lifetime = 0.9
+	espurnes.local_coords = false
+	espurnes.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	espurnes.emission_sphere_radius = 0.35
+	espurnes.direction = Vector3.UP
+	espurnes.spread = 30.0
+	espurnes.gravity = Vector3(0, 0.4, 0)
+	espurnes.initial_velocity_min = 0.1
+	espurnes.initial_velocity_max = 0.3
+	var malla := QuadMesh.new()
+	malla.size = Vector2.ONE * MIDA_PIXEL
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.vertex_color_use_as_albedo = true
+	malla.material = m
+	espurnes.mesh = malla
+	add_child(espurnes)
+
+func _sprite() -> Sprite3D:
+	var s := Sprite3D.new()
+	s.pixel_size = MIDA_PIXEL
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	s.shaded = true
+	s.double_sided = true
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return s
 
 func _process(delta):
 	temps += delta
@@ -54,43 +93,49 @@ func _process(delta):
 	var ara := Time.get_ticks_msec() / 1000.0
 	var amagar: bool = eina.is_empty() or GameState.dins_casa or jugador.barca != null \
 			or jugador.atacant or ara - darrer_us < AMAGAR_EN_US or not jugador.visible
-	visible = not amagar
 	if amagar:
+		visible = false
+		espurnes.emitting = false
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
 		return
 	if eina != eina_actual:
 		eina_actual = eina
 		var tex := textura(eina)
 		sprite.texture = tex
+		aura.texture = tex
 		sprite.visible = tex != null
+		aura.visible = tex != null
 		icona.visible = tex == null
 		icona.text = str(BarraRapida.info(eina).icona) if tex == null else ""
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
-		return
-	# A quina mà: de cara (avall) la dreta del personatge és l'esquerra de la pantalla;
-	# d'esquena (amunt), la dreta; de costat, la del davant
+		var color: Color = BarraRapida.EINES.get(eina, {}).get("color", Color(1, 0.9, 0.6))
+		aura.modulate = Color(color.lightened(0.3), 0.5)
+		espurnes.color = color.lightened(0.4)
+	# Darrere de l'espatlla: si mira a la dreta, a l'esquerra (i al revés); de cara o
+	# d'esquena, a la dreta de la pantalla
 	var dir: String = jugador.ultima_direccio
-	var costat := -1.0
-	var davant := 1.0   # davant o darrere del cos (vist des de la càmera)
-	match dir:
-		"up":
-			costat = 1.0
-			davant = -1.0
-		"right":
-			costat = -1.0 if jugador.mirall_horitzontal else 1.0
+	var costat := 1.0
+	if dir == "right":
+		costat = 1.0 if jugador.mirall_horitzontal else -1.0
+	costat_actual = lerpf(costat_actual, costat, 1.0 - exp(-6.0 * delta))
 	var base: Vector3 = jugador.posicio_visual if "posicio_visual" in jugador else jugador.global_position
 	var cb := camera.global_basis
 	var dreta := Vector3(cb.x.x, 0.0, cb.x.z).normalized()
 	var cap_camera := Vector3(cb.z.x, 0.0, cb.z.z).normalized()
-	# Es gronxa una mica en caminar
-	var caminant := Vector2(jugador.velocity.x, jugador.velocity.z).length() > 0.5
-	var bot := sin(temps * 12.0) * 0.03 if caminant else sin(temps * 2.0) * 0.01
-	global_position = base + dreta * costat * COSTAT_MA + Vector3.UP * (ALCADA_MA + bot) + cap_camera * davant * 0.12
-	# De cara a la càmera i inclinada, com si l'aguantés pel mànec
-	var angle := deg_to_rad(-28.0 if costat > 0 else 28.0)
-	global_basis = cb * Basis(Vector3(0, 0, 1), angle)
-	sprite.flip_h = costat < 0
-	sprite.offset = Vector2(0, 10)   # s'agafa pel mànec: el cap queda amunt
+	# Sura: puja i baixa i es gronxa a poc a poc
+	var sura := sin(temps * 2.2) * 0.08
+	var desti := base + dreta * costat_actual * COSTAT + Vector3.UP * (ALCADA + sura) - cap_camera * DARRERE
+	if not visible:
+		posicio = desti   # en tornar a aparèixer, ja hi és
+	posicio = posicio.lerp(desti, 1.0 - exp(-SEGUIMENT * delta))
+	global_position = posicio
+	var angle := deg_to_rad(20.0 * costat_actual + sin(temps * 1.6) * 7.0)
+	global_basis = cb * Basis(Vector3(0, 0, 1), -angle)
+	sprite.flip_h = costat_actual < 0.0
+	aura.flip_h = sprite.flip_h
+	visible = true
+	espurnes.emitting = true
 
 ## La textura de pixel art de l'eina, o null (llavors es fa servir la icona)
 static func textura(eina: String) -> Texture2D:

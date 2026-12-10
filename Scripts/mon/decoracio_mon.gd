@@ -9,7 +9,7 @@ class_name DecoracioMon
 ## càmera). Sempre surten igual (la llavor és la cel·la). En llaurar una cel·la, la seva
 ## decoració desapareix (`treure_a`).
 
-const MIDA_PIXEL := 0.032
+const MIDA_PIXEL := 0.05   # la mateixa escala de píxels que el personatge
 const DENSITAT := {"prat": 0.24, "costa": 0.2, "bosc": 0.42, "argila": 0.26, "volca": 0.1}
 const DENSITAT_PRINCIPAL := 0.2
 const SHADER := preload("res://Shaders/vegetation_wind.gdshader")
@@ -84,7 +84,7 @@ func _omplir(celles: Array, densitat: float):
 		var tria: Array = _triar(CONJUNTS.get(bioma, CONJUNTS.prat), rng)
 		var s := Sprite3D.new()
 		s.texture = _textura(tria[0], tria[1], rng.randi() % 3)
-		s.pixel_size = MIDA_PIXEL * rng.randf_range(0.85, 1.15)
+		s.pixel_size = MIDA_PIXEL
 		s.offset = Vector2(0, 8)    # la base a terra
 		s.material_override = _material(s.texture)
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

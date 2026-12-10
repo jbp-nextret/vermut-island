@@ -61,6 +61,8 @@ func _ready():
 		if node is Arbre3D:
 			_afegir_recurs(node, RecursNatural.Tipus.ARBRE, 3, "fusta", 2, 4, 3, "talar")
 		elif node is Sprite3D and node.name.begins_with("Grass"):
+			# A la mateixa escala de píxels que el personatge (0,05 per píxel; eren 0,04)
+			node.scale *= 1.25
 			_afegir_recurs(node, RecursNatural.Tipus.HERBA, 1, "fibra", 1, 2, 1, "herba")
 	# Recursos que surten sols cada dia (a les illetes i, menys, a l'illa principal)
 	regenerador = RegeneradorRecursos.new()
@@ -97,8 +99,6 @@ func _ready():
 	decoracio = DecoracioMon.crear(self, $GridMap)
 	add_child(decoracio)
 	decoracio.generar(_celles_herba_principals(), generador_illes.illes)
-	# Ombres de núvols
-	add_child(OmbresNuvols.crear($Personatge, get_node_or_null("GridMap/DirectionalLight3D")))
 	# Arqueologia: marques a terra on hi ha fòssils o tresors (es desenterren llaurant)
 	punts_excavacio = PuntsExcavacio.new()
 	punts_excavacio.name = "PuntsExcavacio"

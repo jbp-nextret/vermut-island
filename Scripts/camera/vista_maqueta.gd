@@ -41,7 +41,9 @@ static func _un(node: Node, actiu: bool, inclinacio_graus: float) -> void:
 			var aabb := s.get_aabb()
 			var sota := maxf(0.0, -aabb.position.y)
 			var pujar := sota * (1.0 - cos(deg_to_rad(absf(inclinacio_graus))))
-			s.offset.y += pujar / maxf(s.pixel_size, 0.0001)
+			# (en píxels sencers: amb mig píxel, les vores de les capes del personatge no
+			# quadraven i es veien ratlles entre elles)
+			s.offset.y += roundf(pujar / maxf(s.pixel_size, 0.0001))
 		elif not actiu and s.has_meta("maqueta_offset"):
 			s.offset = s.get_meta("maqueta_offset")
 			s.remove_meta("maqueta_offset")

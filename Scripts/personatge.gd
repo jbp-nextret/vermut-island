@@ -125,6 +125,11 @@ func _ready():
 	ultim_lloc_segur = global_position
 	offset_esquelet = skeleton.position
 	add_child(EfectesJugador.crear(self))
+	# Les capes (cabell, ulls, roba...) han de mostrar el mateix fotograma que la pell.
+	# Al _process no n'hi ha prou: després, cada sprite avança la seva animació pel seu
+	# compte i, si una canvia de fotograma i una altra no, es veuen ratlles entre elles.
+	# Just abans de dibuixar les tornem a igualar.
+	RenderingServer.frame_pre_draw.connect(_sincronitzar_capes)
 	add_child(EinaALaMa.crear(self))
 	pos_fisica_anterior = global_position
 	posicio_visual = global_position
@@ -216,12 +221,7 @@ func _process(delta):
 	_recuperar(delta)
 	_actualitzar_marcador_objectiu()
 	_separar_capes()
-	for sprite in sprites:
-		if sprite == skin:
-			continue
-		sprite.frame = skin.frame
-		sprite.frame_progress = skin.frame_progress
-		sprite.flip_h = skin.flip_h
+	_sincronitzar_capes()
 	# Sacseig de càmera
 	_actualitzar_sacseig(delta)
 		
@@ -291,14 +291,32 @@ func _sprites() -> Dictionary:
 func canviar_color(nom_part: String, nou_color: Color) -> void:
 	Customization.canviar_color(nom_part, nou_color, _sprites())
 	
+func _sincronitzar_capes():
+	if not is_instance_valid(skin):
+		return
+	for sprite in sprites:
+		if sprite == skin or sprite == null:
+			continue
+		if sprite.animation != skin.animation and sprite.sprite_frames and sprite.sprite_frames.has_animation(skin.animation):
+			sprite.animation = skin.animation
+		sprite.frame = skin.frame
+		sprite.frame_progress = skin.frame_progress
+		sprite.flip_h = skin.flip_h
+
 func _separar_capes():
 	var cap_camera: Vector3 = camera.global_basis.z   # l'eix de visió, cap a la càmera
+	var perspectiva: bool = camera.projection == Camera3D.PROJECTION_PERSPECTIVE
 	for sprite in sprites:
 		if sprite == null:
 			continue
 		if not posicions_capes.has(sprite):
 			posicions_capes[sprite] = sprite.position
-		sprite.global_position = sprite.get_parent().to_global(posicions_capes[sprite]) + cap_camera * SEPARACIO_CAPES * (sprite.render_priority + 1)
+		var lloc: Vector3 = sprite.get_parent().to_global(posicions_capes[sprite])
+		# En perspectiva (vista maqueta), cap a la càmera vol dir cap a on és ella, no
+		# l'eix de visió: si no, cada capa es desplaçava una mica de costat i entre les
+		# capes es veien píxels de separació
+		var cap: Vector3 = (camera.global_position - lloc).normalized() if perspectiva else cap_camera
+		sprite.global_position = lloc + cap * SEPARACIO_CAPES * (sprite.render_priority + 1)
 
 # Funcions combat
 func camera_shake(intensitat: float = 0.15):
