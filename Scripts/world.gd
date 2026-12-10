@@ -614,4 +614,3 @@ func carregar_mundo():
 	print("Cultius carregats!")
 
 # ─────────────── Abast del cultiu seleccionat (sota el cursor de plantar)
-
