@@ -18,8 +18,10 @@ const PER_DEFECTE := {
 	"suavitat_camera": 0.25,   # 0 = enganxada al personatge, 1 = molt suau
 	"particules_meteo": true,
 	"efectes_ambient": true,
+	"ombres_nuvols": true,         # ombres de núvols que passen pel terra
 	"efectes_personatge": true,    # pols en saltar i aterrar, batecs, espurnes de màgia
-	"vista": "normal",             # "normal" (ortogràfica, -24°) o "maqueta" (com el mod 3D de l'Stardew)
+	"vista": "maqueta",            # "maqueta" (per defecte, com el mod 3D de l'Stardew) o "normal" (ortogràfica, -24°)
+	"vista_v2": true,              # (marca: les opcions desades abans que la maqueta fos per defecte hi passen un cop)
 	"camera_lliure": false,        # a terra, girar la càmera sense passos de 90°
 	"desenfocament": "suau",       # el fons desenfocat: "cap", "suau" o "normal"
 	"distancia_visio": "normal",   # fins on es pot allunyar el zoom i fins on hi ha ombres
@@ -175,6 +177,9 @@ func carregar():
 	for clau in PER_DEFECTE:
 		if config.has_section_key("opcions", clau):
 			valors[clau] = config.get_value("opcions", clau)
+	# La vista maqueta ara és la de per defecte: qui tenia desada la normal d'abans hi passa
+	if not config.has_section_key("opcions", "vista_v2"):
+		valors["vista"] = "maqueta"
 	for a in ACCIONS_REMAPEJABLES:
 		if config.has_section_key("tecles", a[0]):
 			var ev := InputEventKey.new()

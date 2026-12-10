@@ -24,6 +24,7 @@ var llaurador: Llaurador
 # Terra llaurada: l'única on es pot plantar. Hi ha la que ha llaurat el jugador i l'hort
 # original (vegeu _marcar_hort_original)
 var llaurades := {}   # Vector3i -> true
+var decoracio: DecoracioMon
 var desllaurades := {}  # les de l'hort original que el jugador ha tornat a fer herba
 const NOMS_HERBA := ["cube-top", "cube_half-top"]
 ## Peça de terra i gir (graus) segons quins veïns són herba (W=oest, E=est, N=nord, S=sud).
@@ -92,6 +93,12 @@ func _ready():
 	add_child(generador_criatures)
 	if propera >= 0:
 		_zona_missio_illeta(generador_illes.illes[propera])
+	# Flors i decoració (després de les ruïnes, que ocupen terreny)
+	decoracio = DecoracioMon.crear(self, $GridMap)
+	add_child(decoracio)
+	decoracio.generar(_celles_herba_principals(), generador_illes.illes)
+	# Ombres de núvols
+	add_child(OmbresNuvols.crear($Personatge, get_node_or_null("GridMap/DirectionalLight3D")))
 	# Arqueologia: marques a terra on hi ha fòssils o tresors (es desenterren llaurant)
 	punts_excavacio = PuntsExcavacio.new()
 	punts_excavacio.name = "PuntsExcavacio"
@@ -445,6 +452,8 @@ func llaurar_cella(cella: Vector3i) -> void:
 	var nom := gridmap.mesh_library.get_item_name(gridmap.get_cell_item(cella))
 	llaurades[cella] = true
 	desllaurades.erase(cella)
+	if decoracio:
+		decoracio.treure_a(cella)
 	if es_herba(nom):
 		gridmap.set_cell_item(cella, gridmap.mesh_library.find_item_by_name(_prefix_terra(nom) + "005"))
 	for dx in range(-1, 2):

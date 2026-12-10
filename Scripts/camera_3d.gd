@@ -192,7 +192,7 @@ func _process(delta: float) -> void:
 		# En baixar de la barca, torna al pas més proper
 		var mode := _mode()
 		if mode != mode_abans:
-			if _amb_passos(mode) and not girant_amb_ratoli:
+			if _amb_passos(mode) and not girant_amb_ratoli and not maqueta:
 				gir_objectiu = _ajustar_al_pas(gir_objectiu)
 			mode_abans = mode
 		pivot.rotation.y = lerp_angle(pivot.rotation.y, gir_objectiu, 1.0 - exp(-SUAVITAT_GIR * delta))

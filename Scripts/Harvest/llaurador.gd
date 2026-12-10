@@ -289,6 +289,7 @@ func _convertir(info: Dictionary):
 
 ## Aixada espectral: s'alça, cau de cop i s'esvaeix. Retorna quant triga a tocar a terra.
 func _aixada(punt: Vector3) -> float:
+	EinaALaMa.fent_servir()
 	var camera := get_viewport().get_camera_3d()
 	var pivot := Node3D.new()
 	mon.add_child(pivot)
