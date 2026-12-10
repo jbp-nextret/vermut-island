@@ -79,6 +79,7 @@ func _pestanya_grafics():
 	_interruptor(l, "Pluja i partícules del temps", "particules_meteo")
 	_interruptor(l, "Ombres de núvols", "ombres_nuvols")
 	_interruptor(l, "Boira", "boira")
+	_interruptor(l, "Arbres en sprite (els d'abans)", "arbres_sprite")
 	_interruptor(l, "Efectes del personatge (pols, batecs, espurnes)", "efectes_personatge")
 	_interruptor(l, "Efectes d'ambient (raigs de sol, insectes, ombres de núvols)", "efectes_ambient")
 	_control_lliscant(l, "Sacseig de càmera", "sacseig")

@@ -112,7 +112,7 @@ func caixa() -> AABB:
 	if visual() is VisualInstance3D:
 		malles.append(visual())
 	for m in malles:
-		if m is VisualInstance3D:
+		if m is VisualInstance3D and m.is_visible_in_tree():
 			var c: AABB = m.global_transform * m.get_aabb()
 			resultat = c if primer else resultat.merge(c)
 			primer = false

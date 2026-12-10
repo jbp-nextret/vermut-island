@@ -33,6 +33,15 @@ static var _material_fulles: ShaderMaterial   # compartit per tots (estacions)
 var model: MeshInstance3D
 var estat := "adult"
 
+## Per provar-los: els arbres d'abans, en sprite (Sprites/arbres.png), a la mateixa escala
+## de píxels que el personatge. Opció "arbres_sprite"; es canvia en calent.
+const FULL_SPRITES := "res://Sprites/arbres.png"
+const REGIONS := [Rect2(0, 0, 64, 64), Rect2(64, 0, 64, 64), Rect2(128, 0, 64, 64), Rect2(192, 0, 64, 64)]
+const SHADER_VEGETACIO := preload("res://Shaders/vegetation_wind.gdshader")
+static var _material_sprite: ShaderMaterial
+var sprite: Sprite3D
+var variant := 0
+
 func _ready():
 	model = get_node_or_null("Model") as MeshInstance3D
 	if model == null:
@@ -44,6 +53,47 @@ func _ready():
 	# Cada arbre girat i amb un to una mica diferent
 	model.rotation.y = randf() * TAU
 	model.set_instance_shader_parameter("variacio", randf_range(-1.0, 1.0))
+	variant = randi() % 2   # els dos frondosos
+	_aplicar_forma()
+	SettingsManager.opcio_canviada.connect(func(clau, _v):
+		if clau == "arbres_sprite" and is_instance_valid(self):
+			_aplicar_forma())
+
+## 3D o sprite, segons l'opció
+func _aplicar_forma():
+	var en_sprite: bool = SettingsManager.valor("arbres_sprite")
+	if en_sprite and sprite == null and ResourceLoader.exists(FULL_SPRITES):
+		sprite = Sprite3D.new()
+		sprite.name = "Sprite"
+		sprite.texture = load(FULL_SPRITES)
+		sprite.region_enabled = true
+		sprite.pixel_size = 0.05
+		sprite.offset = Vector2(0, 32)   # la base a terra
+		sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		sprite.material_override = _material_de_sprite()
+		add_child(sprite)
+	if sprite:
+		sprite.visible = en_sprite
+		_regio_sprite()
+	if model:
+		model.visible = not en_sprite or sprite == null
+
+func _regio_sprite():
+	if sprite == null:
+		return
+	# La soca: l'arbre sense fulles, petit
+	sprite.region_rect = REGIONS[2] if estat == "soca" else REGIONS[variant]
+	sprite.scale = Vector3.ONE * (0.45 if estat == "soca" else 1.0)
+
+static func _material_de_sprite() -> ShaderMaterial:
+	if _material_sprite == null:
+		_material_sprite = ShaderMaterial.new()
+		_material_sprite.shader = SHADER_VEGETACIO
+		_material_sprite.set_shader_parameter("texture_albedo", load(FULL_SPRITES))
+		_material_sprite.set_shader_parameter("nomes_fulles", true)
+		_material_sprite.set_shader_parameter("mirar_camera", true)
+		_material_sprite.set_shader_parameter("texels_moviment", 2.0)
+	return _material_sprite
 
 ## Hi ha un model propi per a aquest estat?
 static func te_model(e: String) -> bool:
@@ -60,6 +110,7 @@ func posar_estat(e: String) -> bool:
 		model.mesh = dades.malla
 		for i in dades.materials.size():
 			model.set_surface_override_material(i, dades.materials[i])
+	_regio_sprite()
 	return propi
 
 ## Per la transparència quan tapa el personatge (0 = invisible, 1 = opac)

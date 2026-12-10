@@ -19,7 +19,8 @@ const PER_DEFECTE := {
 	"particules_meteo": true,
 	"efectes_ambient": true,
 	"ombres_nuvols": true,         # ombres de núvols que passen pel terra
-	"boira": true,                 # boira pixelada (quan n'hi ha i al matí)
+	"boira": true,
+	"arbres_sprite": false,        # (per provar) els arbres d'abans, en sprite, en lloc dels 3D                 # boira pixelada (quan n'hi ha i al matí)
 	"efectes_personatge": true,    # pols en saltar i aterrar, batecs, espurnes de màgia
 	"vista": "maqueta",            # "maqueta" (per defecte, com el mod 3D de l'Stardew) o "normal" (ortogràfica, -24°)
 	"vista_v2": true,              # (marca: les opcions desades abans que la maqueta fos per defecte hi passen un cop)

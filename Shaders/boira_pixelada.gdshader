@@ -18,7 +18,7 @@ uniform float alcada_boira = 3.0;          // per sota d'aquesta alçada, la boi
 uniform vec2 desplacament = vec2(0.0);
 uniform float mida_bloc = 1.0;
 uniform float graons = 7.0;
-uniform float mida_texel = 0.25;           // unitats del món (el personatge en fa 0,05 per píxel)
+uniform float mida_texel = 0.1;            // unitats del món (2 píxels del personatge, que en fa 0,05 per píxel)
 uniform float dithering = 0.3;             // 0 = graons nets, 1 = tota la trama
 
 const float BAYER[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
