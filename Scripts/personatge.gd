@@ -65,6 +65,17 @@ var soroll_sacseig := FastNoiseLite.new()
 var dash_actiu: bool = false
 var dash_direccio: Vector3 = Vector3.ZERO
 var dash_temps_restant: float = 0.0
+var dash_velocitat: float = 12.0     # la de l'impuls actual (estocada o esquiva)
+
+# Esquiva (habilitat "dash"): en prémer l'esprint, un impuls ràpid i invulnerable cap on
+# camines (o cap on mires). Mantenint la tecla, després esprintes com sempre.
+const ESQUIVA_VELOCITAT := 17.0
+const ESQUIVA_DURADA := 0.17
+const ESQUIVA_RECARREGA_BASE := 1.8   # menys Progressio.valor("dash") (0,3 per rang)
+const COLOR_ESQUIVA := Color(0.75, 0.95, 1.0, 0.55)
+var esquiva_recarrega := 0.0          # segons que falten
+var esquivant := false
+signal esquiva_feta(recarrega: float)
 # Trail
 @export var trail_interval: float = 0.03
 @export var trail_durada: float = 0.25
@@ -168,10 +179,13 @@ func _physics_process(delta):
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 
+	esquiva_recarrega = maxf(0.0, esquiva_recarrega - delta)
+	if Input.is_action_just_pressed("sprint"):
+		esquivar()
 	if dash_actiu:
 		dash_temps_restant -= delta
-		velocity.x = dash_direccio.x * dash_estocada_velocitat
-		velocity.z = dash_direccio.z * dash_estocada_velocitat
+		velocity.x = dash_direccio.x * dash_velocitat
+		velocity.z = dash_direccio.z * dash_velocitat
 		move_and_slide()
 		# Trail
 		trail_temps += delta
@@ -181,6 +195,7 @@ func _physics_process(delta):
 		
 		if dash_temps_restant <= 0:
 			dash_actiu = false
+			esquivant = false
 		return
 	# Salt
 	if is_on_floor() and Input.is_action_just_pressed("jump") and GameState.pot_moure():
@@ -379,12 +394,43 @@ func _atac_magic(tipus: String, direccio := Vector3.ZERO):
 	if tipus == "estocada":
 		dash_actiu = true
 		dash_direccio = direccio
+		dash_velocitat = dash_estocada_velocitat
 		dash_temps_restant = dash_estocada_durada * (1.0 + Progressio.valor("abast_dash"))
 		# Invulnerable mentre dura el dash (per travessar enemics sense rebre)
 		SalutJugador.invulnerable_fins = maxf(SalutJugador.invulnerable_fins, Time.get_ticks_msec() / 1000.0 + dash_estocada_durada + 0.1)
 	atacant = true
 	play_anim("attack_" + ultima_direccio, mirall_horitzontal)
 	create_tween().tween_callback(func(): atacant = false).set_delay(0.25)
+
+# ─────────────── Esquiva
+
+func esquiva_recarrega_total() -> float:
+	return maxf(0.4, ESQUIVA_RECARREGA_BASE - Progressio.valor("dash"))
+
+## L'impuls d'esquivar (si es té l'habilitat i no s'està recarregant)
+func esquivar() -> bool:
+	if not Progressio.te("dash") or esquiva_recarrega > 0.0 or dash_actiu or barca != null:
+		return false
+	if not GameState.pot_moure() or not GameState.pot_atacar():
+		return false
+	# Cap on camines; si estàs quiet, cap on mires
+	var entrada := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var dir := Vector3(entrada.x, 0, entrada.y)
+	if dir.length() < 0.1:
+		dir = _direccio_mirada()
+	else:
+		dir = dir.normalized().rotated(Vector3.UP, angle_camera())
+	dash_actiu = true
+	esquivant = true
+	dash_direccio = dir
+	dash_velocitat = ESQUIVA_VELOCITAT
+	dash_temps_restant = ESQUIVA_DURADA
+	trail_temps = trail_interval   # el primer fantasma, de seguida
+	esquiva_recarrega = esquiva_recarrega_total()
+	# Invulnerable mentre dura (per travessar projectils i atacs)
+	SalutJugador.invulnerable_fins = maxf(SalutJugador.invulnerable_fins, Time.get_ticks_msec() / 1000.0 + ESQUIVA_DURADA + 0.08)
+	esquiva_feta.emit(esquiva_recarrega)
+	return true
 
 # ─────────────── Barca
 
@@ -582,19 +628,33 @@ func _direccio_mirada() -> Vector3:
 	var cam_angle := angle_camera()
 	return dir.rotated(Vector3.UP, cam_angle)
 # Trail
-func _crear_trail():
-	var ghost := Sprite3D.new()
-	ghost.texture = skin.sprite_frames.get_frame_texture(skin.animation, skin.frame)
-	ghost.pixel_size = skin.pixel_size
-	ghost.billboard = skin.billboard
-	ghost.flip_h = skin.flip_h
-	ghost.modulate = trail_color
-	ghost.global_transform = skin.global_transform
-	get_tree().current_scene.add_child(ghost)
+## Un "fantasma" del personatge que s'esvaeix: la silueta (de totes les capes) d'un sol
+## color clar, que se suma a la llum (Shaders/silueta_trail.gdshader)
+const SHADER_TRAIL := preload("res://Shaders/silueta_trail.gdshader")
 
-	var tween = create_tween()
-	tween.tween_property(ghost, "modulate:a", 0.0, trail_durada)
-	tween.tween_callback(ghost.queue_free)
+func _crear_trail():
+	var color := COLOR_ESQUIVA if esquivant else trail_color
+	for s in sprites:
+		if s == null or not s.visible:
+			continue
+		var ghost := Sprite3D.new()
+		var tex := s.sprite_frames.get_frame_texture(s.animation, s.frame)
+		ghost.texture = tex
+		ghost.pixel_size = s.pixel_size
+		ghost.flip_h = s.flip_h
+		ghost.offset = s.offset
+		ghost.modulate = Color(1, 1, 1, color.a)
+		ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := ShaderMaterial.new()
+		m.shader = SHADER_TRAIL
+		m.set_shader_parameter("textura", tex)
+		m.set_shader_parameter("color", Color(color.r, color.g, color.b) * 0.6)
+		ghost.material_override = m
+		get_tree().current_scene.add_child(ghost)
+		ghost.global_transform = s.global_transform
+		var tween := ghost.create_tween()
+		tween.tween_property(ghost, "modulate:a", 0.0, trail_durada)
+		tween.tween_callback(ghost.queue_free)
 
 func disparar_bola_foc(direccio := Vector3.ZERO):
 	if not Progressio.te("bola_foc"):

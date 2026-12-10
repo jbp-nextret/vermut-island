@@ -80,9 +80,27 @@ per_rang = 2.0
 fila = 2
 requisits = Array[ExtResource("2_w22lv")]([SubResource("Resource_r7gii")])
 
+[sub_resource type="Resource" id="Resource_dashreq"]
+script = ExtResource("2_w22lv")
+tipus = 1
+nivell = 3
+
+[sub_resource type="Resource" id="Resource_dash"]
+script = ExtResource("1_fj1g0")
+id = "dash"
+nom = "Pas de boira"
+icona = "💨"
+text = "Esquiva amb Maj: un impuls ràpid i invulnerable"
+textos = PackedStringArray("Esquiva amb Maj (en prémer-lo; mantenint-lo, esprintes). Recàrrega: 1,5 s", "Recàrrega: 1,2 s", "Recàrrega: 0,9 s")
+max = 3
+per_rang = 0.3
+col = 2
+fila = 2
+requisits = Array[ExtResource("2_w22lv")]([SubResource("Resource_dashreq")])
+
 [resource]
 script = ExtResource("3_xv43i")
 id = "util"
 nom = "Màgia útil"
 color = Color(0.55, 0.8, 1, 1)
-habilitats = Array[ExtResource("1_fj1g0")]([SubResource("Resource_hcddg"), SubResource("Resource_smt6g"), SubResource("Resource_3e4pc"), SubResource("Resource_fcnen"), SubResource("Resource_smpbh")])
+habilitats = Array[ExtResource("1_fj1g0")]([SubResource("Resource_hcddg"), SubResource("Resource_smt6g"), SubResource("Resource_3e4pc"), SubResource("Resource_fcnen"), SubResource("Resource_smpbh"), SubResource("Resource_dash")])

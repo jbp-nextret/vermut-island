@@ -69,6 +69,8 @@ func _physics_process(_delta):
 		var dir: Vector3 = jugador.dash_direccio
 		deformar(Vector2(1.25, 0.85))
 		pols(jugador.global_position, 12, -dir, 1.2)
+		if jugador.esquivant:
+			espurnes(jugador.global_position + Vector3.UP * 0.6, Color(0.7, 0.95, 1.0))
 	dash_abans = jugador.dash_actiu
 	# Atacs
 	if jugador.atacant and not atacant_abans and not jugador.dash_actiu:
