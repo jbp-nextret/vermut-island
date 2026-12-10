@@ -57,9 +57,15 @@ func _unhandled_input(event: InputEvent):
 	if not _te_eina(recurs_sota_ratoli):
 		if BarraRapida.accio_activa().is_empty():
 			EventBus.avis.emit("%s (tria-la a la barra ràpida)" % _eina_que_cal(recurs_sota_ratoli))
+		# Amb la destral o el pic sobre una cosa que en vol una altra (sovint l'herba, que
+		# és per tot arreu i es talla amb l'espasa): el cop a l'aire igualment
+		_cop_a_laire()
 		return   # el clic segueix (p. ex. per atacar amb l'espasa)
 	get_viewport().set_input_as_handled()   # no ataquem quan cliquem un arbre o una roca
-	if not _a_labast(recurs_sota_ratoli) or temps_des_del_cop < RECARREGA:
+	if not _a_labast(recurs_sota_ratoli):
+		_cop_a_laire()   # massa lluny: el cop a l'aire, cap allà
+		return
+	if temps_des_del_cop < RECARREGA:
 		return
 	temps_des_del_cop = 0.0
 	var recurs := recurs_sota_ratoli
