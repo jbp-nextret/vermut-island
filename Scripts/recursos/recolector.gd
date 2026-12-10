@@ -49,7 +49,10 @@ func _eina_que_cal(recurs: RecursNatural) -> String:
 	return "Cal la destral 🪓" if recurs.tipus == RecursNatural.Tipus.ARBRE else "Cal el pic ⛏️"
 
 func _unhandled_input(event: InputEvent):
-	if recurs_sota_ratoli == null or not event.is_action_pressed("accio_primaria"):
+	if not event.is_action_pressed("accio_primaria"):
+		return
+	if recurs_sota_ratoli == null:
+		_cop_a_laire()
 		return
 	if not _te_eina(recurs_sota_ratoli):
 		if BarraRapida.accio_activa().is_empty():
@@ -71,6 +74,39 @@ func _unhandled_input(event: InputEvent):
 			recurs.rebre_cop()
 			if jugador.has_method("camera_shake"):
 				jugador.camera_shake(0.05))
+
+## Amb la destral o el pic a la mà i sense res a sota: el cop igualment (cap on hi ha el
+## ratolí), amb una mica de pols, perquè l'eina sempre respongui
+func _cop_a_laire():
+	var accio := BarraRapida.accio_activa()
+	if not accio in ["talar", "picar"] or not _pot_recollectar() or temps_des_del_cop < RECARREGA:
+		return
+	# (si hi ha una tanca sota el ratolí, la desmunta Tanques)
+	if mon and "tanques" in mon and mon.tanques and mon.tanques.tanca_sota_ratoli != null:
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	get_viewport().set_input_as_handled()
+	temps_des_del_cop = 0.0
+	var ratoli := get_viewport().get_mouse_position()
+	var origen := camera.project_ray_origin(ratoli)
+	var dir := camera.project_ray_normal(ratoli)
+	var cap := jugador.global_position
+	if absf(dir.y) > 0.001:
+		cap = origen + dir * ((jugador.global_position.y - origen.y) / dir.y)
+	var pla := Vector3(cap.x - jugador.global_position.x, 0.0, cap.z - jugador.global_position.z)
+	if pla.length() < 0.1:
+		pla = Vector3(0, 0, 1)
+	var punt := jugador.global_position + pla.normalized() * 1.1
+	if jugador.has_method("encarar"):
+		jugador.encarar(punt, true, 0.8)
+	var terra := CombatMagic.terra_sota(jugador, punt)
+	var durada := EinaMagica.invocar(mon, terra + Vector3.UP * 0.4, "destral" if accio == "talar" else "pic", COLOR_EINA)
+	get_tree().create_timer(durada).timeout.connect(func():
+		var efectes := jugador.get_node_or_null("EfectesJugador") as EfectesJugador
+		if efectes:
+			efectes.pols(terra, 5, Vector3.ZERO, 0.6))
 
 func _pot_recollectar() -> bool:
 	if not GameState.pot_atacar() or BarraRapida.mode_foc:

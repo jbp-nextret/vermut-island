@@ -72,7 +72,8 @@ func _process(delta):
 
 	# Ombres de núvols (a la càmera)
 	desplacament_nuvols += vent * (0.6 + forca_vent * 6.0) * delta
-	var ombra := (0.32 + nuvols * 0.2) * clampf(dia * 1.5, 0.0, 1.0) * (1.0 - pluja * 0.6)
+	# Ben fosques i marcades (com al Breath of the Wild)
+	var ombra := (0.5 + nuvols * 0.15) * clampf(dia * 1.5, 0.0, 1.0) * (1.0 - pluja * 0.6)
 	var camera := get_viewport().get_camera_3d()
 	if camera and "ombres_nuvols" in camera and camera.ombres_nuvols:
 		var m := camera.ombres_nuvols.material_override as ShaderMaterial
@@ -80,6 +81,18 @@ func _process(delta):
 		m.set_shader_parameter("desplacament_nuvols", desplacament_nuvols)
 		# Com més ennuvolat, més tros cobert
 		m.set_shader_parameter("cobertura", lerpf(0.55, 0.42, nuvols))
+	# Boira pixelada: la del temps, una mica quan plou, i la del matí (de 5 a 9)
+	if camera and "boira" in camera and camera.boira:
+		var matinada := 0.0
+		if hora > 5.0 and hora < 9.0:
+			matinada = 0.45 * (1.0 - absf(hora - 6.5) / 2.5)
+		var densitat := maxf(Meteorologia.boira, maxf(matinada, pluja * 0.35))
+		var mb := camera.boira.material_override as ShaderMaterial
+		mb.set_shader_parameter("densitat", densitat if SettingsManager.valor("boira") else 0.0)
+		mb.set_shader_parameter("desplacament", desplacament_nuvols)
+		# De nit més fosca; el que es veu clar, segons la distància de la càmera
+		mb.set_shader_parameter("color_boira", Color(0.8, 0.84, 0.9) * lerpf(0.25, 1.0, dia))
+		mb.set_shader_parameter("distancia_clara", camera.position.z + 4.0)
 
 ## 0 de nit, 1 de dia (les mateixes hores que el cicle de dia i nit)
 static func _llum_de_dia(hora: float) -> float:

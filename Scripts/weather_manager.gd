@@ -295,6 +295,9 @@ func _actualitzar_boira():
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		densitat *= 10.0 / maxf(10.0, camera.position.z)
+	# (la boira de debò ara és la pixelada: Shaders/boira_pixelada.gdshader; aquí només
+	# en queda una mica per al cel i l'horitzó)
+	densitat *= 0.3
 	env.fog_enabled = densitat > 0.001
 	env.fog_density = densitat
 	env.fog_light_color = Color(0.72, 0.76, 0.82)

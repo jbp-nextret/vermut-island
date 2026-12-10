@@ -14,6 +14,8 @@ uniform float ombra_nuvols = 0.0;          // 0 = cap ombra
 uniform vec2 desplacament_nuvols = vec2(0.0);
 uniform float mida_nuvols = 48.0;          // unitats del món que ocupa la textura
 uniform float cobertura = 0.5;             // més alt = menys núvols
+uniform float vora = 0.07;                 // com de definida és la vora (petit = més marcada)
+uniform vec3 color_ombra : source_color = vec3(0.04, 0.07, 0.16);   // fosca i blavosa
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 0.5, 1.0);
@@ -34,8 +36,8 @@ void fragment() {
 		vec3 mon = (INV_VIEW_MATRIX * vec4(vista.xyz, 1.0)).xyz;
 		vec2 p = (mon.xz - desplacament_nuvols) / mida_nuvols;
 		float n = texture(soroll, p).r;
-		ombra = ombra_nuvols * smoothstep(cobertura, cobertura + 0.16, n);
+		ombra = ombra_nuvols * smoothstep(cobertura, cobertura + vora, n);
 	}
-	ALBEDO = vec3(0.0);
+	ALBEDO = color_ombra;
 	ALPHA = ombra;
 }

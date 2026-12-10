@@ -230,6 +230,12 @@ func _llaurar_seleccio():
 	if valides.is_empty():
 		if not seleccio.is_empty():
 			avis.emit(seleccio[0].motiu)
+			# L'aixada fa el gest igualment (si no, semblava que no responia)
+			if temps_des_de_llaurar >= RECARREGA:
+				temps_des_de_llaurar = 0.0
+				if jugador.has_method("encarar"):
+					jugador.encarar(seleccio[0].superficie)
+				_aixada(seleccio[0].superficie)
 		_cancel_lar()
 		return
 	if temps_des_de_llaurar < RECARREGA:

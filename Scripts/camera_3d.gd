@@ -66,6 +66,7 @@ var girant_amb_ratoli := false
 var mode_abans := ""
 var postprocessat: MeshInstance3D
 var ombres_nuvols: MeshInstance3D   # quad de pantalla completa (Shaders/ombres_nuvols.gdshader)
+var boira: MeshInstance3D           # quad de pantalla completa (Shaders/boira_pixelada.gdshader)
 var maqueta := false
 
 func _ready():
@@ -303,6 +304,18 @@ func _crear_ombres_nuvols():
 	ombres_nuvols.extra_cull_margin = 16384.0
 	ombres_nuvols.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ombres_nuvols)
+	# La boira pixelada (després de les ombres), amb el mateix soroll
+	boira = MeshInstance3D.new()
+	boira.name = "BoiraPixelada"
+	boira.mesh = quad
+	var mb := ShaderMaterial.new()
+	mb.shader = preload("res://Shaders/boira_pixelada.gdshader")
+	mb.render_priority = -85
+	mb.set_shader_parameter("soroll", textura)
+	boira.material_override = mb
+	boira.extra_cull_margin = 16384.0
+	boira.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(boira)
 
 func _crear_postprocessat():
 	postprocessat = MeshInstance3D.new()
