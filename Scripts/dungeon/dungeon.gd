@@ -387,7 +387,8 @@ func _comencar(sala: Dictionary):
 		sala.boss = boss
 		return
 	sala.estat = "combat"
-	sala.temps = 30.0 + 6.0 * (sala.index - 1) + 3.0 * profunditat
+	# La dificultat creix sala a sala: la primera és curta i amb pocs enemics
+	sala.temps = 20.0 + 5.0 * (sala.index - 1) + 3.0 * profunditat
 	sala.seguent = 0.5
 	sala.enemics = []
 
@@ -395,20 +396,22 @@ func _combat(sala: Dictionary, delta: float):
 	sala.temps -= delta
 	sala.seguent -= delta
 	hud.posar_objectiu("⚔ Aguanta: %d s  ·  sala %d/3" % [ceili(sala.temps), sala.index])
-	var maxim: int = 6 + 3 * int(sala.index) + 2 * profunditat
+	var maxim: int = 3 + 2 * int(sala.index) + profunditat   # 5, 7, 9 (+ la profunditat)
 	if sala.seguent <= 0.0 and _vius(sala) < maxim:
-		sala.seguent = maxf(0.9, 1.8 - 0.2 * sala.index)
-		for k in 1 + sala.index / 2 + (1 if randf() < 0.4 else 0):
+		sala.seguent = maxf(1.2, 2.6 - 0.4 * sala.index)      # 2,2 s, 1,8 s, 1,4 s
+		var quants := 1 + (1 if sala.index >= 3 else 0) + (1 if sala.index >= 2 and randf() < 0.3 else 0)
+		for k in quants:
 			_apareixer(sala, _triar_tipus(sala.index))
 	if sala.temps <= 0.0:
 		sala.estat = "netejar"
 		hud.posar_objectiu("🗡 Acaba amb els que queden!")
 
 func _triar_tipus(index: int) -> String:
+	# Sala 1: ombres i algun ull; els bombarders a partir de la 2 i els envestidors a la 3
 	var r := randf()
-	var pes_ull := 0.15 + 0.05 * index
-	var pes_bomba := 0.05 + 0.07 * index
-	var pes_envestida := 0.03 + 0.06 * index
+	var pes_ull := 0.1 + 0.06 * index
+	var pes_bomba := 0.0 if index < 2 else 0.06 * index
+	var pes_envestida := 0.0 if index < 3 else 0.12
 	if r < pes_ull:
 		return "ull"
 	if r < pes_ull + pes_bomba:
@@ -426,6 +429,7 @@ func _apareixer(sala: Dictionary, tipus: String):
 		if p.distance_to(jugador.global_position) > 5.0:
 			break
 	var e := EnemicDungeon.crear(tipus, profunditat)
+	e.forca = clampf(0.55 + 0.15 * int(sala.index), 0.7, 1.0) if sala.tipus == "combat" else 0.85
 	add_child(e)
 	e.global_position = p
 	sala.enemics.append(e)
@@ -464,9 +468,9 @@ func _process(_delta):
 	for sala in sales:
 		if sala.tipus == "boss" and sala.estat == "netejar" and is_instance_valid(sala.get("boss")):
 			sala.temps += _delta
-			if sala.temps > 7.0:
+			if sala.temps > 9.0:
 				sala.temps = 0.0
-				for k in 2 + profunditat:
+				for k in 1 + profunditat:
 					_apareixer(sala, "ombra")
 				# I, cada dues tandes, una gerra nova
 				sala.tandes = int(sala.get("tandes", 0)) + 1

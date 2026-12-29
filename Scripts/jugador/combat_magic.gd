@@ -219,11 +219,13 @@ func _colpejar(enemic: Node3D, dany: int):
 	# L'habilitat "Fil espectral" augmenta el mal de l'espasa
 	dany = roundi(dany * (1.0 + Progressio.valor("dany_espasa")))
 	enemic.prendre_dany(dany, jugador.global_position)
-	cop_encertat.emit(enemic, dany)
+	if not enemic.is_in_group("destructibles"):
+		cop_encertat.emit(enemic, dany)
 
 func _enemics_propers(radi: float) -> Array:
 	var resultat := []
-	for enemic in get_tree().get_nodes_in_group("enemics") + get_tree().get_nodes_in_group("criatures_salvatges"):
+	# (i les gerres i caixes de les dungeons: abans l'espasa no les trencava)
+	for enemic in get_tree().get_nodes_in_group("enemics") + get_tree().get_nodes_in_group("criatures_salvatges") + get_tree().get_nodes_in_group("destructibles"):
 		if not is_instance_valid(enemic):
 			continue
 		var cap: Vector3 = enemic.global_position - jugador.global_position

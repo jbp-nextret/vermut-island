@@ -21,6 +21,12 @@ const TIPUS := {
 	"guardia":    [650,  1.9,  15, 0, 40, Color(0.25, 0.2, 0.32)],
 }
 const GRAVETAT := 18.0
+## Més suaus que al principi (era massa difícil): menys mal i atacs més espaiats
+const MAL_CONTACTE := 0.6
+const MAL_ATACS := 0.65
+const RECARREGA_ATACS := 1.35
+const AVIS := 1.3          # el parpelleig d'avís dura més: es veu venir abans
+const RECARREGA_CONTACTE := 1.0   # cada enemic, com a molt un cop per contacte cada segon
 
 var tipus := "ombra"
 var profunditat := 0
@@ -38,6 +44,10 @@ var preparant := false
 var temps := 0.0
 var cicle_boss := 0
 var mirall := 1.0
+## La duresa segons la sala (la posa la dungeon): 0,7 a la primera, 0,85 a la segona,
+## 1 a la tercera i al guardià. Multiplica el mal i fa els atacs més o menys seguits.
+var forca := 1.0
+var contacte_fins := 0.0
 static var _textures := {}
 
 static func crear(p_tipus: String, p_profunditat: int) -> EnemicDungeon:
@@ -48,11 +58,11 @@ static func crear(p_tipus: String, p_profunditat: int) -> EnemicDungeon:
 
 func _ready():
 	var dades: Array = TIPUS[tipus]
-	var escala_vida := 1.0 + 0.35 * profunditat
+	var escala_vida := (1.0 + 0.35 * profunditat) * lerpf(0.8, 1.0, clampf((forca - 0.7) / 0.3, 0.0, 1.0))
 	vida_maxima = roundi(int(dades[0]) * escala_vida)
 	vida = vida_maxima
 	velocitat = float(dades[1]) * randf_range(0.9, 1.1)
-	dany_contacte = roundi(int(dades[2]) * (1.0 + 0.25 * profunditat))
+	dany_contacte = maxi(1, roundi(int(dades[2]) * (1.0 + 0.25 * profunditat) * MAL_CONTACTE * forca))
 	add_to_group("enemics")
 	add_to_group("enemics_dungeon")
 	collision_layer = 2
@@ -131,7 +141,8 @@ func _physics_process(delta):
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVETAT * delta
 	move_and_slide()
 	# Mal per contacte
-	if dist < 0.75 + (0.6 if tipus == "guardia" else 0.0) and absf(jugador.global_position.y - global_position.y) < 1.5:
+	if dist < 0.75 + (0.6 if tipus == "guardia" else 0.0) and absf(jugador.global_position.y - global_position.y) < 1.5 and temps > contacte_fins:
+		contacte_fins = temps + RECARREGA_CONTACTE
 		SalutJugador.prendre_dany(dany_contacte if envestint <= 0.0 else roundi(dany_contacte * 1.5), global_position)
 	# Mira cap al jugador; l'ull sura
 	var camera := get_viewport().get_camera_3d()
@@ -146,37 +157,38 @@ func _atacar(delta: float, dist: float, dir: Vector3):
 	if temps_atac > 0.0:
 		return
 	var pare := get_parent()
-	var dany_atac := 1.0 + 0.25 * profunditat
+	var dany_atac := (1.0 + 0.25 * profunditat) * MAL_ATACS * forca
+	var lent := RECARREGA_ATACS / lerpf(0.8, 1.0, clampf((forca - 0.7) / 0.3, 0.0, 1.0))
 	match tipus:
 		"ull":
 			if dist < 11.0:
-				_avis_atac(0.35, func():
+				_avis_atac(0.35 * AVIS, func():
 					if is_instance_valid(jugador):
 						var d := (jugador.global_position - global_position)
-						ProjectilEnemic.disparar(pare, global_position + Vector3.UP * 0.6, d, 6.5, roundi(10 * dany_atac)))
-				temps_atac = randf_range(2.0, 2.8)
+						ProjectilEnemic.disparar(pare, global_position + Vector3.UP * 0.6, d, 5.5, roundi(10 * dany_atac)))
+				temps_atac = randf_range(2.0, 2.8) * lent
 		"bombarder":
 			if dist < 9.0:
-				_avis_atac(0.25, func():
+				_avis_atac(0.25 * AVIS, func():
 					if is_instance_valid(jugador):
-						ZonaPerill.cercle(pare, jugador.global_position, 1.7, 1.15, roundi(18 * dany_atac)))
-				temps_atac = randf_range(3.0, 4.0)
+						ZonaPerill.cercle(pare, jugador.global_position, 1.7, 1.3, roundi(18 * dany_atac)))
+				temps_atac = randf_range(3.0, 4.0) * lent
 		"envestidor":
 			if dist < 7.5:
 				var d := dir
 				preparant = true
-				var zona := ZonaPerill.rectangle(pare, global_position, d, 8.5, 1.4, 0.9, 0)
+				var zona := ZonaPerill.rectangle(pare, global_position, d, 8.5, 1.4, 1.1, 0)
 				zona.caiguda.connect(func():
 					if is_instance_valid(self):
 						preparant = false
 						dir_envestida = d
 						envestint = 0.6)
-				temps_atac = randf_range(3.2, 4.2)
+				temps_atac = randf_range(3.2, 4.2) * lent
 		"guardia":
-			_atac_guardia(dir, dany_atac)
+			_atac_guardia(dir, dany_atac, lent)
 
 ## El cap: va canviant d'atac
-func _atac_guardia(dir: Vector3, dany_atac: float):
+func _atac_guardia(dir: Vector3, dany_atac: float, lent: float):
 	var pare := get_parent()
 	cicle_boss += 1
 	match cicle_boss % 4:
@@ -184,11 +196,11 @@ func _atac_guardia(dir: Vector3, dany_atac: float):
 			# Anell de projectils (amb un forat cap on no hi ha el jugador... no: tot el cercle)
 			var n := 14 + profunditat * 2
 			var gir := randf() * TAU
-			_avis_atac(0.5, func():
+			_avis_atac(0.5 * AVIS, func():
 				for i in n:
 					var a := gir + TAU * i / n
 					ProjectilEnemic.disparar(pare, global_position + Vector3.UP * 0.8, Vector3(cos(a), 0, sin(a)), 5.0, roundi(12 * dany_atac), Color(0.9, 0.35, 1.0)))
-			temps_atac = 2.6
+			temps_atac = 2.6 * lent
 		1:
 			# Pluja de zones sobre el jugador, una darrere l'altra
 			for k in 4:
@@ -196,7 +208,7 @@ func _atac_guardia(dir: Vector3, dany_atac: float):
 					if is_instance_valid(jugador) and is_instance_valid(self):
 						var on := jugador.global_position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
 						ZonaPerill.cercle(pare, on, 2.0, 1.0, roundi(20 * dany_atac)))
-			temps_atac = 3.4
+			temps_atac = 3.4 * lent
 		3:
 			# Envestida llarga
 			preparant = true
@@ -207,7 +219,7 @@ func _atac_guardia(dir: Vector3, dany_atac: float):
 					preparant = false
 					dir_envestida = d
 					envestint = 0.8)
-			temps_atac = 3.2
+			temps_atac = 3.2 * lent
 
 ## Un parpelleig abans d'atacar (perquè es vegi venir)
 func _avis_atac(espera: float, atac: Callable):
