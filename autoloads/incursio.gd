@@ -25,6 +25,7 @@ const MILLORES := {
 	"vida":          ["Cor robust", "❤", "+20 de vida màxima i et cura", 20.0, 5],
 	"iman":          ["Mà d'imant", "🧲", "Atraus les gemmes des de més lluny", 1.5, 3],
 	"mana_max":      ["Pou arcà", "🔮", "+25 de mana màxim", 25.0, 3],
+	"escut":         ["Esfera arcana", "💠", "Q: l'escut arcà dura 1 s més (i si no el tens, el tens)", 1.0, 2],
 	"cura":          ["Glop de vermut", "🍷", "Recuperes 40 de vida", 40.0, 99],
 }
 

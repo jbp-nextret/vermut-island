@@ -17,6 +17,8 @@ var barra_xp: ProgressBar
 var barra_energia: ProgressBar   # les hores que et queden abans de desmaiar-te (Descans)
 var barra_esquiva: ProgressBar   # la recàrrega de l'esquiva (si es té l'habilitat)
 var label_esquiva: Label
+var barra_escut: ProgressBar     # la de l'Escut arcà (Q)
+var label_escut: Label
 var ple_energia: StyleBoxFlat
 var label_nivell: Label
 var label_son: Label   # descansat, cansat... (Descans)
@@ -68,6 +70,14 @@ func _ready():
 	barra_esquiva = _barra(Vector2(26, 59), Vector2(60, 4), Color(0.7, 0.95, 1.0))
 	barra_esquiva.max_value = 1.0
 	barra_esquiva.step = 0.0
+	label_escut = Label.new()
+	label_escut.text = "💠"
+	label_escut.position = Vector2(92, 54)
+	label_escut.add_theme_font_size_override("font_size", 11)
+	add_child(label_escut)
+	barra_escut = _barra(Vector2(110, 59), Vector2(50, 4), Color(0.5, 0.75, 1.0))
+	barra_escut.max_value = 1.0
+	barra_escut.step = 0.0
 	add_child(label_son)
 	label_xp_guanyada = _label(12, Color(0.85, 0.7, 1.0))
 	label_xp_guanyada.position = Vector2(240, 29)
@@ -205,6 +215,12 @@ func _process(_delta):
 	var te_esquiva := Progressio.te("dash") and jugador != null and "esquiva_recarrega" in jugador
 	barra_esquiva.visible = te_esquiva
 	label_esquiva.visible = te_esquiva
+	var te_escut := Progressio.te("escut") and jugador != null and "escut" in jugador and jugador.escut != null
+	barra_escut.visible = te_escut
+	label_escut.visible = te_escut
+	if te_escut:
+		barra_escut.value = 1.0 - jugador.escut.recarrega / jugador.escut.recarrega_total()
+		label_escut.modulate.a = 1.0 if jugador.escut.recarrega <= 0.0 else 0.45
 	if te_esquiva:
 		barra_esquiva.value = 1.0 - jugador.esquiva_recarrega / jugador.esquiva_recarrega_total()
 		label_esquiva.modulate.a = 1.0 if jugador.esquiva_recarrega <= 0.0 else 0.45

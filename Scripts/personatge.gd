@@ -59,6 +59,7 @@ const SACSEIG_RECUPERACIO := 1.6    # trauma que es perd per segon
 var trauma := 0.0
 ## L'empenta d'un cop rebut: uns instants que el personatge recula sense control
 var empenta_cop := Vector3.ZERO
+var escut: EscutArca   # l'habilitat de la Q en mode combat (vegeu EscutArca)
 var parpelleig := 0.0
 var soroll_sacseig := FastNoiseLite.new()
 
@@ -164,6 +165,9 @@ func _ready():
 	vida_anterior = SalutJugador.vida_actual
 	SalutJugador.vida_canviat.connect(_on_vida_canviat)
 	SalutJugador.colpejat.connect(_on_colpejat)
+	escut = EscutArca.new()
+	escut.name = "EscutArca"
+	add_child(escut)
 	call_deferred("_reset_interpolacio")
 	
 func _physics_process(delta):
@@ -375,6 +379,12 @@ func _unhandled_input(event):
 		return
 	if event.is_action_pressed("mode_combat"):
 		if not te_espasa:
+			return
+		# En mode combat, si tens l'Escut arcà, la Q l'invoca (per sortir del mode combat,
+		# tria una eina de la barra)
+		if estat == Estat.COMBAT and Progressio.te("escut"):
+			if not escut.invocar() and escut.recarrega > 0.0:
+				EventBus.avis.emit("L'escut encara es recarrega (%d s)" % ceili(escut.recarrega))
 			return
 		toggle_mode_combat()
 	
