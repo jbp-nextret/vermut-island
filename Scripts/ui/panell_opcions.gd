@@ -79,12 +79,13 @@ func _pestanya_grafics():
 	_interruptor(l, "Pluja i partícules del temps", "particules_meteo")
 	_interruptor(l, "Ombres de núvols", "ombres_nuvols")
 	_interruptor(l, "Boira", "boira")
+	_interruptor(l, "Gradació de color", "gradacio_color")
 	_interruptor(l, "Arbres en sprite (els d'abans)", "arbres_sprite")
 	_interruptor(l, "Efectes del personatge (pols, batecs, espurnes)", "efectes_personatge")
 	_interruptor(l, "Efectes d'ambient (raigs de sol, insectes, ombres de núvols)", "efectes_ambient")
 	_control_lliscant(l, "Sacseig de càmera", "sacseig")
 	_control_lliscant(l, "Suavitat de la càmera", "suavitat_camera")
-	_seleccio(l, "Vista", "vista", [["normal", "Normal"], ["maqueta", "Maqueta (des de dalt, com una miniatura)"]])
+	_seleccio(l, "Vista", "vista", [["diorama", "Diorama (des de dalt, com una miniatura)"], ["maqueta", "Maqueta (més de costat)"], ["normal", "Normal"]])
 	_interruptor(l, "Càmera lliure a terra (sense girs de 90°)", "camera_lliure")
 
 func _pestanya_joc():

@@ -46,7 +46,13 @@ void fragment() {
     vec4 worldPosition = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depthValue, 1.0);
 #endif
     worldPosition.xyz /= worldPosition.w;
-    float foamEffect = clamp(1.0 - smoothstep(worldPosition.z + FoamSize, worldPosition.z, VERTEX.z), 0.0, 1.0);
+    // L'escuma surt on el fons és a prop de la superfície, mesurat en vertical (al món):
+    // abans es mesurava en la profunditat de la càmera, i amb la càmera més des de dalt
+    // (diorama) tota la platja poc fonda es tornava blanca
+    float fons_y = (INV_VIEW_MATRIX * vec4(worldPosition.xyz, 1.0)).y;
+    float superficie_y = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y;
+    float gruix = FoamSize * 0.6;
+    float foamEffect = clamp(smoothstep(0.0, gruix, superficie_y - fons_y), 0.0, 1.0);
     float foamOpacity = 1.0 - foamEffect;
     float foamEffectRounded = round(foamOpacity);
     float finalOpacity = foamEffectRounded + WaterOpacity;

@@ -20,9 +20,11 @@ const PER_DEFECTE := {
 	"efectes_ambient": true,
 	"ombres_nuvols": true,         # ombres de núvols que passen pel terra
 	"boira": true,
+	"gradacio_color": true,        # colors menys saturats, ombres blavoses i llums càlides
 	"arbres_sprite": false,        # (per provar) els arbres d'abans, en sprite, en lloc dels 3D                 # boira pixelada (quan n'hi ha i al matí)
 	"efectes_personatge": true,    # pols en saltar i aterrar, batecs, espurnes de màgia
-	"vista": "maqueta",            # "maqueta" (per defecte, com el mod 3D de l'Stardew) o "normal" (ortogràfica, -24°)
+	"vista": "diorama",            # "diorama" (per defecte: des de dalt, com una miniatura), "maqueta" (com el mod 3D de l'Stardew) o "normal" (ortogràfica, -24°)
+	"vista_v3": true,              # (marca: les opcions desades abans que el diorama fos per defecte hi passen un cop)
 	"vista_v2": true,              # (marca: les opcions desades abans que la maqueta fos per defecte hi passen un cop)
 	"camera_lliure": false,        # a terra, girar la càmera sense passos de 90°
 	"desenfocament": "suau",       # el fons desenfocat: "cap", "suau" o "normal"
@@ -182,6 +184,9 @@ func carregar():
 	# La vista maqueta ara és la de per defecte: qui tenia desada la normal d'abans hi passa
 	if not config.has_section_key("opcions", "vista_v2"):
 		valors["vista"] = "maqueta"
+	# I ara el diorama
+	if not config.has_section_key("opcions", "vista_v3"):
+		valors["vista"] = "diorama"
 	for a in ACCIONS_REMAPEJABLES:
 		if config.has_section_key("tecles", a[0]):
 			var ev := InputEventKey.new()

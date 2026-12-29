@@ -59,7 +59,14 @@ func _process(_delta):
 	if llum_rebliment:
 		llum_rebliment.light_energy = llum_principal.light_energy * 0.2
 	# De dia el sol fa un arc d'est a oest; de nit, la lluna, més alta i quieta
-	if dia > 0.0:
+	var diorama: bool = SettingsManager.valor("vista") == "diorama"
+	if dia > 0.0 and diorama:
+		# Al diorama el sol va baix (com a molt a 42°): les ombres són llargues. Ve de
+		# davant i de costat (si vingués de darrere, els sprites, que miren la càmera,
+		# quedarien a contrallum): del sud-est al matí i del sud-oest a la tarda
+		var t := clampf((hora - 6.0) / 14.0, 0.0, 1.0)
+		llum_principal.rotation_degrees = Vector3(-14.0 - sin(t * PI) * 28.0, lerpf(58.0, -58.0, t), 0.0)
+	elif dia > 0.0:
 		var t := clampf((hora - 6.0) / 14.0, 0.0, 1.0)
 		llum_principal.rotation_degrees = Vector3(-lerpf(12.0, 12.0, t) - sin(t * PI) * 50.0, lerpf(-70.0, 70.0, t), 0.0)
 	else:
@@ -74,6 +81,7 @@ func _process(_delta):
 	env.ambient_light_color = c.ambient.lerp(COLOR_TEMPORAL, nuvols * 0.5)
 	env.ambient_light_energy = lerpf(0.35, 0.5, dia) + flaix * 0.6
 	env.fog_light_color = c.horitzo.lerp(COLOR_TEMPORAL, 0.6)
+	_gradacio(env)
 
 	if llum_jugador:
 		var foscor := 1.0 - dia
@@ -83,6 +91,26 @@ func _process(_delta):
 		var camera := get_viewport().get_camera_3d()
 		var davant: Vector3 = camera.global_basis.z if camera else Vector3.BACK
 		llum_jugador.global_position = jugador.global_position + Vector3.UP * 1.0 + davant * 1.5
+
+## Gradació de color (opció "gradacio_color"): menys saturat, ombres blavoses i llums
+## càlides, com una miniatura il·luminada pel sol de primera hora
+func _gradacio(env: Environment) -> void:
+	var activa: bool = SettingsManager.valor("gradacio_color")
+	if env.adjustment_enabled == activa and (not activa or env.adjustment_color_correction != null):
+		return
+	env.adjustment_enabled = activa
+	if activa:
+		env.adjustment_saturation = 0.72
+		env.adjustment_contrast = 1.06
+		env.adjustment_brightness = 1.0
+		var g := Gradient.new()
+		g.set_color(0, Color(0.035, 0.07, 0.09))     # el negre tira a blau verdós
+		g.set_color(1, Color(1.0, 0.96, 0.88))       # el blanc, càlid
+		g.add_point(0.45, Color(0.44, 0.47, 0.46))
+		var tex := GradientTexture1D.new()
+		tex.gradient = g
+		tex.width = 256
+		env.adjustment_color_correction = tex
 
 ## 0 de nit, 1 de dia, amb l'alba i el capvespre graduals
 func _llum_de_dia(hora: float) -> float:

@@ -11,7 +11,7 @@ class_name Ambient
 
 const AMPLE := 22.0          # zona al voltant del jugador on hi ha partícules
 const PAPALLONES := 6
-const RAIGS := 7
+const RAIGS := 9
 
 var jugador: Node3D
 var sol: DirectionalLight3D
@@ -274,19 +274,19 @@ void fragment() {
 	float franges = 0.85 + 0.15 * sin(UV.x * 9.0 + TIME * 0.6 + fase * 6.0);
 	float pols = 0.7 + 0.3 * sin(TIME * 0.35 + fase * 6.28);
 	ALBEDO = color;
-	ALPHA = amplada * llarg * franges * pols * forca * 0.35;
+	ALPHA = amplada * llarg * franges * pols * forca * 0.28;
 }
 """
 	material_raig.shader = s
 	for i in RAIGS:
 		var r := MeshInstance3D.new()
 		var q := QuadMesh.new()
-		q.size = Vector2(randf_range(0.5, 1.3), 16.0)
+		q.size = Vector2(randf_range(0.8, 3.0), 18.0)   # (amples: com feixos de llum de veritat)
 		r.mesh = q
 		r.material_override = material_raig
 		r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		r.set_instance_shader_parameter("fase", randf())
-		r.set_meta("lloc", Vector3(randf_range(-9, 9), 0, randf_range(-9, 9)))
+		r.set_meta("lloc", Vector3(randf_range(-12, 12), 0, randf_range(-12, 12)))
 		r.visible = false
 		add_child(r)
 		raigs.append(r)
@@ -312,8 +312,8 @@ func _actualitzar_raigs(delta: float, centre: Vector3, forca: float):
 		var lloc: Vector3 = r.get_meta("lloc")
 		# Es desplacen a poc a poc i, si queden lluny, tornen a sortir a l'altra banda
 		lloc += Vector3(0.15, 0, 0.08) * delta
-		if absf(lloc.x) > 10.0 or absf(lloc.z) > 10.0:
-			lloc = Vector3(randf_range(-9, 9), 0, randf_range(-9, 9))
+		if absf(lloc.x) > 13.0 or absf(lloc.z) > 13.0:
+			lloc = Vector3(randf_range(-12, 12), 0, randf_range(-12, 12))
 		r.set_meta("lloc", lloc)
 		# El peu del raig a terra, i el raig cap amunt cap al sol
 		var peu := Vector3(centre.x, centre.y, centre.z) + lloc

@@ -32,7 +32,7 @@ func _process(delta):
 	for objecte in get_tree().get_nodes_in_group("ocultables"):
 		var tapa := false
 		var caixa := _caixa(objecte)
-		if caixa.size != Vector3.ZERO and -(vista * caixa.get_center()).z < profunditat_jugador:
+		if caixa.size != Vector3.ZERO and -(vista * caixa.get_center()).z < profunditat_jugador and _jugador_darrere(camera, caixa, punt_jugador):
 			var rect := _rectangle_pantalla(camera, caixa)
 			rect = rect.grow_individual(-rect.size.x * MARGE, -rect.size.y * MARGE, -rect.size.x * MARGE, 0.0)
 			for p in punts:
@@ -55,6 +55,21 @@ func _process(delta):
 			continue
 		for m in _malles(objecte):
 			_aplicar(m, actual)
+
+## Amb la càmera molt des de dalt (diorama), el centre d'una casa alta ja és més a prop de
+## la càmera que el personatge que hi ha just davant, i el cap del personatge cau dins del
+## rectangle de la casa: es feia transparent sense tapar-lo. Mirant en horitzontal (cap on
+## mira la càmera), només tapa si el personatge és més enllà de la cara de davant.
+func _jugador_darrere(camera: Camera3D, caixa: AABB, punt: Vector3) -> bool:
+	var f := -camera.global_basis.z
+	f.y = 0.0
+	if f.length() < 0.01:
+		return true
+	f = f.normalized()
+	var davant := INF
+	for i in 8:
+		davant = minf(davant, caixa.get_endpoint(i).dot(f))
+	return punt.dot(f) > davant + 0.1
 
 ## Els cossos que hi ha entre el personatge i la càmera
 func _xocs_cap_a_camera(camera: Camera3D, punts: Array) -> Array:

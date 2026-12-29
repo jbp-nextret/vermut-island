@@ -13,6 +13,8 @@ extends Camera3D
 ##  - opció "Vista" (vegeu VistaMaqueta): la normal (ortogràfica, -24°, gira a passos)
 ##    o la maqueta, com el mod 3D de l'Stardew: perspectiva suau (FOV_MAQUETA), alta
 ##    (INCLINACIO_MAQUETA), sempre mirant al nord i amb desenfocament a dalt i a baix
+##    o el diorama (per defecte): com la maqueta però més des de dalt (INCLINACIO_DIORAMA),
+##    amb un teleobjectiu (FOV_DIORAMA), més lluny i amb un tilt-shift més marcat
 ##  - segueix el jugador amb una mica de suavitat
 ##  - postprocessat (vores blanques i color): F10 l'activa o el desactiva
 ##  - la baixa resolució (pixel art) la fa l'autoload ResolucioPixel amb un SubViewport
@@ -45,6 +47,14 @@ const SHADER_POSTPROCESSAT := preload("res://Shaders/postprocessat.gdshader")
 const FOV_MAQUETA := 30.0          # horitzontal (keep_aspect = amplada)
 const INCLINACIO_MAQUETA := -38.0   # (a -50° els sprites es veien aixafats)
 const GIR_MAQUETA := 0.0           # mirant cap a -Z (les cases tenen la porta a +Z)
+const FOV_DIORAMA := 17.0
+const INCLINACIO_DIORAMA := -54.0
+const ZOOM_DIORAMA := 22.0          # ample visible inicial (el personatge es veu petit)
+const MIN_ZOOM_DIORAMA := 10.0
+const ZOOM_MAXIM_DIORAMA := 1.5     # × el zoom màxim de l'opció "Distància de visió"
+## Al diorama: [quant, quina part de la profunditat visible queda enfocada]. La franja va
+## amb el zoom: només es desenfoquen les vores de dalt i de baix de la pantalla.
+const DESENFOCAMENT_DIORAMA := {"cap": [0.0, 0.0], "suau": [0.12, 0.6], "normal": [0.22, 0.42]}
 ## Desenfocament de la maqueta: [quant, quanta franja enfocada per davant i per darrere]
 const DESENFOCAMENT_MAQUETA := {"cap": [0.0, 0.0], "suau": [0.08, 4.0], "normal": [0.16, 2.5]}
 
@@ -67,7 +77,8 @@ var mode_abans := ""
 var postprocessat: MeshInstance3D
 var ombres_nuvols: MeshInstance3D   # quad de pantalla completa (Shaders/ombres_nuvols.gdshader)
 var boira: MeshInstance3D           # quad de pantalla completa (Shaders/boira_pixelada.gdshader)
-var maqueta := false
+var maqueta := false   # en perspectiva (maqueta o diorama)
+var diorama := false
 
 func _ready():
 	position.z = DISTANCIA
@@ -91,27 +102,60 @@ func _ready():
 	_aplicar_vista.call_deferred()
 
 func _node_afegit(n: Node):
-	VistaMaqueta.node_nou(n, INCLINACIO_MAQUETA)
+	VistaMaqueta.node_nou(n, _inclinacio_perspectiva())
 
 ## La vista normal o la maqueta (opció "vista")
 func _aplicar_vista():
-	maqueta = SettingsManager.valor("vista") == "maqueta"
+	var vista: String = SettingsManager.valor("vista")
+	var era_diorama := diorama
+	diorama = vista == "diorama"
+	maqueta = vista == "maqueta" or diorama
 	projection = Camera3D.PROJECTION_PERSPECTIVE if maqueta else Camera3D.PROJECTION_ORTHOGONAL
-	fov = FOV_MAQUETA
+	fov = _fov()
+	if diorama != era_diorama:
+		target_size = ZOOM_DIORAMA if diorama else 9.5
+	target_size = clampf(target_size, _zoom_minim(), zoom_maxim())
 	if maqueta:
-		inclinacio_objectiu = deg_to_rad(INCLINACIO_MAQUETA)
+		inclinacio_objectiu = deg_to_rad(_inclinacio_perspectiva())
 		gir_objectiu = deg_to_rad(GIR_MAQUETA)
 	else:
 		inclinacio_objectiu = inclinacio_inicial
 		gir_objectiu = _ajustar_al_pas(gir_inicial)
 		position.z = DISTANCIA
 		far = DISTANCIA + 200.0
-	VistaMaqueta.aplicar(get_tree(), maqueta, INCLINACIO_MAQUETA)
+	VistaMaqueta.aplicar(get_tree(), maqueta, _inclinacio_perspectiva())
 	_ajustar_desenfocament()
 
 ## En perspectiva, la distància que fa que es vegi `amplada` unitats d'ample (com el size)
 func _distancia_maqueta(amplada: float) -> float:
-	return amplada / (2.0 * tan(deg_to_rad(FOV_MAQUETA) * 0.5))
+	return amplada / (2.0 * tan(deg_to_rad(_fov()) * 0.5))
+
+func _fov() -> float:
+	return FOV_DIORAMA if diorama else FOV_MAQUETA
+
+func _inclinacio_perspectiva() -> float:
+	return INCLINACIO_DIORAMA if diorama else INCLINACIO_MAQUETA
+
+func _desenfocament_perspectiva() -> Array:
+	var taula: Dictionary = DESENFOCAMENT_DIORAMA if diorama else DESENFOCAMENT_MAQUETA
+	return taula.get(SettingsManager.valor("desenfocament"), taula.suau)
+
+## [on comença el desenfocament (per davant i per darrere del personatge), transició]
+func _franja_desenfocament(amplada: float) -> Array:
+	var m: Array = _desenfocament_perspectiva()
+	if not diorama:
+		return [m[1], 6.0, 3.0]
+	var ratio := 9.0 / 16.0
+	var vp := get_viewport()
+	if vp:
+		var mida := vp.get_visible_rect().size
+		ratio = mida.y / maxf(1.0, mida.x)
+	# Meitat de la diferència de profunditat entre la part de dalt i la de baix
+	var meitat := amplada * ratio / (2.0 * tan(deg_to_rad(absf(INCLINACIO_DIORAMA))))
+	return [meitat * m[1], meitat * (1.0 - m[1]) + 0.5, meitat * (1.0 - m[1]) + 0.5]
+
+func _zoom_minim() -> float:
+	return MIN_ZOOM_DIORAMA if diorama else MIN_ZOOM
 
 ## El desenfocament de profunditat (CameraAttributes) es va configurar amb la càmera a 10
 ## unitats: es desenfocava el que quedava a més de 20 (és a dir, 10 per darrere del
@@ -129,15 +173,16 @@ func _ajustar_desenfocament():
 	if maqueta:
 		# Efecte maqueta (tilt-shift): enfocat només el que és a la distància del
 		# personatge; a dalt (lluny) i a baix (a prop) de la pantalla, desenfocat
-		var m: Array = DESENFOCAMENT_MAQUETA.get(SettingsManager.valor("desenfocament"), DESENFOCAMENT_MAQUETA.suau)
+		var m: Array = _desenfocament_perspectiva()
 		var dist := _distancia_maqueta(target_size)
+		var f := _franja_desenfocament(target_size)
 		atributs.dof_blur_amount = m[0]
 		atributs.dof_blur_far_enabled = m[0] > 0.0
-		atributs.dof_blur_far_distance = dist + m[1]
-		atributs.dof_blur_far_transition = 6.0
+		atributs.dof_blur_far_distance = dist + f[0]
+		atributs.dof_blur_far_transition = f[1]
 		atributs.dof_blur_near_enabled = m[0] > 0.0
-		atributs.dof_blur_near_distance = maxf(0.5, dist - m[1])
-		atributs.dof_blur_near_transition = 3.0
+		atributs.dof_blur_near_distance = maxf(0.5, dist - f[0])
+		atributs.dof_blur_near_transition = f[2]
 		attributes = atributs
 		return
 	var d: Array = DESENFOCAMENT.get(SettingsManager.valor("desenfocament"), DESENFOCAMENT.suau)
@@ -153,7 +198,8 @@ func _pas_zoom() -> float:
 	return maxf(ZOOM_SPEED, target_size * 0.08)
 
 func zoom_maxim() -> float:
-	return ZOOM_MAXIM.get(SettingsManager.valor("distancia_visio"), MAX_ZOOM)
+	var z: float = ZOOM_MAXIM.get(SettingsManager.valor("distancia_visio"), MAX_ZOOM)
+	return z * ZOOM_MAXIM_DIORAMA if diorama else z
 
 ## Les ombres del sol han d'arribar fins on es veu
 func _aplicar_distancia_visio():
@@ -172,9 +218,11 @@ func _process(delta: float) -> void:
 		far = position.z + 200.0
 		var atributs := attributes as CameraAttributesPractical
 		if atributs and atributs.dof_blur_near_enabled:
-			var m: Array = DESENFOCAMENT_MAQUETA.get(SettingsManager.valor("desenfocament"), DESENFOCAMENT_MAQUETA.suau)
-			atributs.dof_blur_far_distance = position.z + m[1]
-			atributs.dof_blur_near_distance = maxf(0.5, position.z - m[1])
+			var f := _franja_desenfocament(size)
+			atributs.dof_blur_far_distance = position.z + f[0]
+			atributs.dof_blur_far_transition = f[1]
+			atributs.dof_blur_near_distance = maxf(0.5, position.z - f[0])
+			atributs.dof_blur_near_transition = f[2]
 	if pivot and jugador is CharacterBody3D:
 		var posicio_jugador: Vector3 = jugador.posicio_visual if "posicio_visual" in jugador else jugador.global_position
 		var desti := posicio_jugador + offset_pivot
@@ -214,9 +262,9 @@ func _input(event):
 		return   # construint a casa hi ha una altra càmera activa
 	if event is InputEventMouseButton:
 		if event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			target_size = clamp(target_size - _pas_zoom(), MIN_ZOOM, zoom_maxim())
+			target_size = clamp(target_size - _pas_zoom(), _zoom_minim(), zoom_maxim())
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			target_size = clamp(target_size + _pas_zoom(), MIN_ZOOM, zoom_maxim())
+			target_size = clamp(target_size + _pas_zoom(), _zoom_minim(), zoom_maxim())
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
 			girant_amb_ratoli = event.pressed
 			if not event.pressed and _amb_passos(_mode()):
@@ -235,7 +283,7 @@ func _unhandled_input(event):
 		gir_objectiu = _limitar(_ajustar_al_pas(gir_objectiu) + deg_to_rad(_pas()))
 	elif event.is_action_pressed("reset_camera"):
 		gir_objectiu = deg_to_rad(GIR_MAQUETA) if maqueta else gir_inicial
-		inclinacio_objectiu = deg_to_rad(INCLINACIO_MAQUETA) if maqueta else inclinacio_inicial
+		inclinacio_objectiu = deg_to_rad(_inclinacio_perspectiva()) if maqueta else inclinacio_inicial
 	elif event.is_action_pressed("alternar_postprocessat") and postprocessat:
 		# Es desa a GameState: en canviar d'escena (o de partida) es manté com el vas deixar
 		GameState.postprocessat_actiu = not GameState.postprocessat_actiu
