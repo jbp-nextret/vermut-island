@@ -1,6 +1,6 @@
 extends Node3D
 class_name EscutArca
-## L'habilitat "Escut arcà" (Q en mode combat): una esfera de màgia envolta el personatge
+## L'habilitat "Escut arcà" (Q, amb l'espasa equipada): una esfera de màgia envolta el personatge
 ## uns segons (no reps mal) i, en invocar-la, fa un esclat que empeny els enemics del
 ## voltant, els fa una mica de mal i esborra els projectils propers. Mentre dura, els
 ## enemics que s'hi acosten reboten. Costa mana i es recarrega.

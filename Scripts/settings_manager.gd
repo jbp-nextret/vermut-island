@@ -49,7 +49,7 @@ const PER_DEFECTE := {
 const ACCIONS_REMAPEJABLES := [
 	["move_up", "Amunt"], ["move_down", "Avall"], ["move_left", "Esquerra"], ["move_right", "Dreta"],
 	["jump", "Saltar"], ["sprint", "Córrer"], ["interactuar", "Interactuar"],
-	["mode_combat", "Mode combat"], ["atac_magia", "Bola de foc"],
+	["mode_combat", "Escut arcà"], ["atac_magia", "Bola de foc"],
 	["plantar", "Plantar"], ["regar", "Regar"], ["llaurar", "Llaurar"],
 	["girar_camera_esquerra", "Girar càmera ←"], ["girar_camera_dreta", "Girar càmera →"],
 	["decorar", "Construir (a casa)"], ["inventari", "Motxilla"], ["habilitats", "Habilitats"],

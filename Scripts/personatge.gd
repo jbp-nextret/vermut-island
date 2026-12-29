@@ -59,7 +59,7 @@ const SACSEIG_RECUPERACIO := 1.6    # trauma que es perd per segon
 var trauma := 0.0
 ## L'empenta d'un cop rebut: uns instants que el personatge recula sense control
 var empenta_cop := Vector3.ZERO
-var escut: EscutArca   # l'habilitat de la Q en mode combat (vegeu EscutArca)
+var escut: EscutArca   # l'habilitat de la Q amb l'espasa (vegeu EscutArca)
 var parpelleig := 0.0
 var soroll_sacseig := FastNoiseLite.new()
 
@@ -377,16 +377,14 @@ func _unhandled_input(event):
 	# (i així la Q/E no treuen l'espasa ni llancen boles de foc)
 	if not GameState.pot_atacar():
 		return
-	if event.is_action_pressed("mode_combat"):
-		if not te_espasa:
-			return
-		# En mode combat, si tens l'Escut arcà, la Q l'invoca (per sortir del mode combat,
-		# tria una eina de la barra)
-		if estat == Estat.COMBAT and Progressio.te("escut"):
-			if not escut.invocar() and escut.recarrega > 0.0:
-				EventBus.avis.emit("L'escut encara es recarrega (%d s)" % ceili(escut.recarrega))
-			return
-		toggle_mode_combat()
+	# La Q ja no entra ni surt del mode combat (això es fa equipant l'espasa a la barra):
+	# ara invoca l'Escut arcà, i només amb l'espasa a la mà
+	# (l'acció es diu "mode_combat" perquè la Q/E de plantar i llançar la fan servir)
+	if event.is_action_pressed("mode_combat") and estat == Estat.COMBAT:
+		if not Progressio.te("escut"):
+			EventBus.avis.emit("Encara no tens l'Escut arcà (arbre d'atac, K)")
+		elif not escut.invocar() and escut.recarrega > 0.0:
+			EventBus.avis.emit("L'escut encara es recarrega (%d s)" % ceili(escut.recarrega))
 	
 	if estat == Estat.COMBAT:
 		if event.is_action_pressed("accio_primaria"):
