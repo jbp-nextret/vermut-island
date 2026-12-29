@@ -217,6 +217,7 @@ func _decorar(sala: Dictionary):
 	for i in n:
 		var tx := c.x - m.x * 0.5 + (i + 0.5) * m.x / n
 		_torxa(Vector3(tx, 1.9, c.z - m.y * 0.5))
+	_gerres(sala)
 	if sala.tipus == "entrada":
 		return
 	# Columnes a les cantonades (amb col·lisió), algunes trencades
@@ -226,6 +227,25 @@ func _decorar(sala: Dictionary):
 		for sz in [-1.0, 1.0]:
 			var p := c + Vector3(sx * (m.x * 0.5 - 2.6), 0, sz * (m.y * 0.5 - 2.4))
 			_columna(p, rng.randf() < 0.35, rng)
+
+## Gerres i caixes arrambades a les parets (amb cors, pocions i escuts a dins)
+func _gerres(sala: Dictionary):
+	var c: Vector3 = sala.centre
+	var m: Vector2 = sala.mida
+	var n := 2 if sala.tipus == "entrada" else (5 + int(sala.index) if sala.tipus == "combat" else 6)
+	for i in n:
+		var g := GerraDungeon.crear(randf() < 0.35)
+		add_child(g)
+		var costat := randi() % 3   # nord, oest o est (al sud hi ha la paret baixa)
+		var p := c
+		if costat == 0:
+			p += Vector3(randf_range(-m.x * 0.5 + 1.0, m.x * 0.5 - 1.0), 0, -m.y * 0.5 + 0.7)
+		else:
+			p += Vector3((m.x * 0.5 - 0.7) * (1.0 if costat == 2 else -1.0), 0, randf_range(-m.y * 0.5 + 1.0, m.y * 0.5 - 1.0))
+			# (sense tapar les portes, al mig de les parets laterals)
+			if absf(p.z - c.z) < AMPLE_PORTA * 0.5 + 0.6:
+				p.z = c.z + (AMPLE_PORTA * 0.5 + 0.9) * (1.0 if randf() < 0.5 else -1.0)
+		g.global_position = p
 
 func _columna(on: Vector3, trencada: bool, rng: RandomNumberGenerator):
 	if not ResourceLoader.exists(MODEL_COLUMNA):
@@ -375,7 +395,7 @@ func _combat(sala: Dictionary, delta: float):
 	sala.temps -= delta
 	sala.seguent -= delta
 	hud.posar_objectiu("⚔ Aguanta: %d s  ·  sala %d/3" % [ceili(sala.temps), sala.index])
-	var maxim: int = 9 + 3 * int(sala.index) + 2 * profunditat
+	var maxim: int = 6 + 3 * int(sala.index) + 2 * profunditat
 	if sala.seguent <= 0.0 and _vius(sala) < maxim:
 		sala.seguent = maxf(0.9, 1.8 - 0.2 * sala.index)
 		for k in 1 + sala.index / 2 + (1 if randf() < 0.4 else 0):
@@ -432,9 +452,11 @@ func _acabar(sala: Dictionary):
 		hud.posar_objectiu("🌀 Has guanyat! Entra al portal per sortir amb el botí")
 		SalutJugador.curar(SalutJugador.vida_maxima)
 		return
+	# Una mica de vida per a la sala següent
+	SalutJugador.curar(25)
 	var monedes: int = 10 + 6 * int(sala.index) + 8 * profunditat
 	Incursio.afegir_boti("diners", monedes)
-	TextFlotant.mostrar(self, jugador.global_position + Vector3.UP * 1.8, "Sala neta! +%d 🪙" % monedes, Color(1, 0.85, 0.3), true)
+	TextFlotant.mostrar(self, jugador.global_position + Vector3.UP * 1.8, "Sala neta! +%d 🪙  +25 ❤" % monedes, Color(1, 0.85, 0.3), true)
 	hud.posar_objectiu("✅ Sala neta. Continua cap a l'est")
 
 func _process(_delta):
@@ -446,3 +468,10 @@ func _process(_delta):
 				sala.temps = 0.0
 				for k in 2 + profunditat:
 					_apareixer(sala, "ombra")
+				# I, cada dues tandes, una gerra nova
+				sala.tandes = int(sala.get("tandes", 0)) + 1
+				if sala.tandes % 2 == 0:
+					var g := GerraDungeon.crear(false)
+					add_child(g)
+					var mm: Vector2 = sala.mida
+					g.global_position = sala.centre + Vector3(randf_range(-mm.x * 0.4, mm.x * 0.4), 0, randf_range(-mm.y * 0.4, mm.y * 0.4))

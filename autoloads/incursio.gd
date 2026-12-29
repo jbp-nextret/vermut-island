@@ -128,6 +128,10 @@ func triar(id: String):
 			SalutJugador.curar(int(m[3]))
 		"cura":
 			SalutJugador.curar(int(m[3]))
+	# En pujar de nivell, uns segons d'immunitat (mentre tries, hi ha enemics a sobre)
+	var j := get_tree().get_first_node_in_group("player") as Node3D
+	if j:
+		ObjecteDungeon.protegir(j, ObjecteDungeon.IMMUNITAT_NIVELL)
 	millora_triada.emit(id)
 
 ## El que suma una millora (Progressio.valor ho afegeix a l'habilitat del mateix nom)

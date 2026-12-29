@@ -89,7 +89,8 @@ func _comprovar_cops():
 	if not jugador or not jugador.has_method("_direccio_mirada"):
 		return
 	var davant: Vector3 = jugador._direccio_mirada()
-	for enemic in get_tree().get_nodes_in_group("enemics"):
+	# (també les gerres i caixes de les dungeons)
+	for enemic in get_tree().get_nodes_in_group("enemics") + get_tree().get_nodes_in_group("destructibles"):
 		if ja_tocats.has(enemic) or not is_instance_valid(enemic):
 			continue
 		var cap_enemic: Vector3 = enemic.global_position - jugador.global_position

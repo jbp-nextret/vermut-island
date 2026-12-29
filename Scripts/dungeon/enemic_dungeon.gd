@@ -238,6 +238,10 @@ func _morir():
 	var pare := get_parent()
 	for i in maxi(1, int(dades[3])):
 		GemmaXP.deixar(pare, global_position, 1 + (1 if profunditat >= 2 and randf() < 0.3 else 0))
+	# De tant en tant, un cor (els grossos, més sovint)
+	var prob_cor := 0.06 if tipus == "ombra" else 0.14
+	if tipus != "guardia" and randf() < prob_cor:
+		ObjecteDungeon.deixar(pare, global_position, "pocio" if randf() < 0.15 else "cor")
 	# A vegades, unes monedes
 	if randf() < 0.18 or tipus == "guardia":
 		var monedes := randi_range(2, 6) * (1 + profunditat)
