@@ -132,7 +132,7 @@ func _physics_process(delta):
 	move_and_slide()
 	# Mal per contacte
 	if dist < 0.75 + (0.6 if tipus == "guardia" else 0.0) and absf(jugador.global_position.y - global_position.y) < 1.5:
-		SalutJugador.prendre_dany(dany_contacte if envestint <= 0.0 else roundi(dany_contacte * 1.5))
+		SalutJugador.prendre_dany(dany_contacte if envestint <= 0.0 else roundi(dany_contacte * 1.5), global_position)
 	# Mira cap al jugador; l'ull sura
 	var camera := get_viewport().get_camera_3d()
 	if camera and absf(cap.dot(camera.global_basis.x)) > 0.3:
@@ -226,10 +226,14 @@ func prendre_dany(dany: int, origen: Vector3 = Vector3.INF):
 	if origen != Vector3.INF and tipus != "guardia":
 		var fora := global_position - origen
 		fora.y = 0
-		empenta = fora.normalized() * 7.0
+		empenta = fora.normalized() * (9.0 if dany < 30 else 12.0)
+		# Mentre l'empenta dura, no ataca (no et torna el cop a l'instant)
+		temps_atac = maxf(temps_atac, 0.25)
 	sprite.modulate = Color(3, 3, 3)
 	var t := create_tween()
 	t.tween_property(sprite, "modulate", Color.WHITE, 0.12)
+	FeedbackCop.aixafar(sprite, 0.6 if tipus == "guardia" else 1.0)
+	FeedbackCop.espurnes(get_parent(), global_position + Vector3.UP * 0.5, Color(1.0, 0.92, 0.6), 9 if dany < 30 else 14)
 	if vida <= 0:
 		_morir()
 

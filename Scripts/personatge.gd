@@ -57,6 +57,9 @@ const SACSEIG_DESPLACAMENT := 0.35
 const SACSEIG_ROTACIO := 0.0     # sense inclinar la imatge: l'horitzó sempre recte
 const SACSEIG_RECUPERACIO := 1.6    # trauma que es perd per segon
 var trauma := 0.0
+## L'empenta d'un cop rebut: uns instants que el personatge recula sense control
+var empenta_cop := Vector3.ZERO
+var parpelleig := 0.0
 var soroll_sacseig := FastNoiseLite.new()
 
 # Estocada (atac secundari)
@@ -160,6 +163,7 @@ func _ready():
 	combat.cop_encertat.connect(_on_cop_encertat)
 	vida_anterior = SalutJugador.vida_actual
 	SalutJugador.vida_canviat.connect(_on_vida_canviat)
+	SalutJugador.colpejat.connect(_on_colpejat)
 	call_deferred("_reset_interpolacio")
 	
 func _physics_process(delta):
@@ -179,6 +183,13 @@ func _physics_process(delta):
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 
+	_actualitzar_parpelleig(delta)
+	if empenta_cop.length() > 0.4 and not dash_actiu:
+		velocity.x = empenta_cop.x
+		velocity.z = empenta_cop.z
+		move_and_slide()
+		empenta_cop = empenta_cop.lerp(Vector3.ZERO, 1.0 - exp(-11.0 * delta))
+		return
 	esquiva_recarrega = maxf(0.0, esquiva_recarrega - delta)
 	if Input.is_action_just_pressed("sprint"):
 		esquivar()
@@ -346,7 +357,8 @@ func _actualitzar_sacseig(delta: float):
 	if trauma <= 0.0:
 		return
 	trauma = maxf(0.0, trauma - SACSEIG_RECUPERACIO * delta)
-	var forca := trauma * trauma
+	# (com més allunyada la càmera, més desplaçament, perquè es vegi igual a la pantalla)
+	var forca := trauma * trauma * maxf(1.0, camera.size / 9.5)
 	var t := Time.get_ticks_msec() * 0.06
 	camera.h_offset = SACSEIG_DESPLACAMENT * forca * soroll_sacseig.get_noise_2d(t, 0.0)
 	camera.v_offset = SACSEIG_DESPLACAMENT * forca * soroll_sacseig.get_noise_2d(0.0, t)
@@ -538,14 +550,42 @@ func _hitstop(durada: float):
 	# El temporitzador ignora el time_scale, si no duraria 20 vegades més
 	get_tree().create_timer(durada, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
 
+## Un cop rebut: empenta (si se sap d'on ve), una aturada curta, el número, les espurnes
+## vermelles, la vinyeta i, mentre dura la invulnerabilitat, el personatge parpelleja
+func _on_colpejat(quantitat: int, origen: Vector3):
+	if origen.is_finite():
+		var fora := global_position - origen
+		fora.y = 0.0
+		if fora.length() < 0.01:
+			fora = -_direccio_mirada()
+		empenta_cop = fora.normalized() * clampf(7.0 + quantitat * 0.15, 7.0, 11.0)
+	camera_shake(0.22 + minf(0.15, quantitat * 0.008))
+	_hitstop(0.07)
+	TextFlotant.mostrar(get_parent(), global_position + Vector3.UP * 1.9, "-%d" % quantitat, Color(1.0, 0.3, 0.3), true)
+	FeedbackCop.espurnes(get_parent(), global_position + Vector3.UP * 0.8, Color(1.0, 0.25, 0.25), 12)
+	for sprite in sprites:
+		if sprite:
+			FeedbackCop.aixafar(sprite, 0.8)
+	FeedbackCop.vinyeta(get_tree(), 0.6 + minf(0.4, quantitat * 0.02))
+	parpelleig = SalutJugador.INVULNERABILITAT
+
+func _actualitzar_parpelleig(delta: float):
+	if parpelleig <= 0.0:
+		return
+	parpelleig -= delta
+	# (amb la transparència i no amb `visible`: hi ha capes que s'amaguen per altres motius)
+	var visible_ara := parpelleig <= 0.0 or fmod(parpelleig, 0.12) > 0.05
+	for sprite in sprites:
+		if sprite:
+			sprite.transparency = 0.0 if visible_ara else 0.75
+
 ## Quan el jugador rep mal: parpelleig vermell i sacseig
 func _on_vida_canviat(actual, _maxima):
 	if actual < vida_anterior:
 		temps_sense_mal = 0.0
-		camera_shake(0.2)
 		for sprite in sprites:
 			if sprite:
-				sprite.modulate = Color(1, 0.35, 0.35)
+				sprite.modulate = Color(2.5, 0.4, 0.4)   # (més viu: amb el diorama es veu petit)
 		var t := create_tween()
 		for sprite in sprites:
 			if sprite:

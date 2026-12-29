@@ -303,7 +303,7 @@ func atacar_objectiu():
 	if objectiu.is_in_group("cultius"):
 		objectiu.prendre_dany(dany)
 	else:
-		SalutJugador.prendre_dany(dany)
+		SalutJugador.prendre_dany(dany, global_position)
 
 ## Cridat per les ortigues: `factor` de la velocitat durant `segons`
 func alentir(factor: float, segons: float) -> void:
@@ -323,6 +323,7 @@ func prendre_dany(quantitat: int, origen: Vector3 = Vector3.INF):
 		atordit_fins = Time.get_ticks_msec() / 1000.0 + 0.2
 	barra_vida.mostrar(vida_actual, vida_maxima)
 	mostrar_feedback_dany()
+	FeedbackCop.espurnes(get_parent(), global_position + Vector3.UP * 0.5, Color(1.0, 0.92, 0.6), 9 if quantitat < 30 else 14)
 	if vida_actual <= 0:
 		morir()
 

@@ -62,10 +62,7 @@ func _process(delta):
 func _caure():
 	acabada = true
 	if conte(_jugador_pos()):
-		SalutJugador.prendre_dany(dany)
-		var j := get_tree().get_first_node_in_group("player")
-		if j and j.has_method("camera_shake"):
-			j.camera_shake(0.25)
+		SalutJugador.prendre_dany(dany, global_position)
 	caiguda.emit()
 	_esclat()
 	var t := create_tween()

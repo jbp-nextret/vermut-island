@@ -827,7 +827,7 @@ func _mossegar(objectiu: Node3D, contra_jugador: bool):
 	t.tween_property(sprite, "position", offset_sprite, 0.15)
 	EfectesCriatura.mossegada(get_parent(), objectiu.global_position, mirall)
 	if contra_jugador:
-		SalutJugador.prendre_dany(dany())
+		SalutJugador.prendre_dany(dany(), global_position)
 	else:
 		objectiu.prendre_dany(dany(), global_position)
 		guanyar_xp(2)

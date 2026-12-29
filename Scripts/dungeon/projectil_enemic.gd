@@ -70,9 +70,7 @@ func _physics_process(delta):
 
 func _xoc(cos: Node):
 	if cos.is_in_group("player"):
-		SalutJugador.prendre_dany(dany)
-		if cos.has_method("camera_shake"):
-			cos.camera_shake(0.12)
+		SalutJugador.prendre_dany(dany, global_position - direccio)
 		queue_free()
 	elif cos is StaticBody3D or cos is GridMap:
 		queue_free()
